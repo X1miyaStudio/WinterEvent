@@ -1,0 +1,110 @@
+package com.x1miya.winter;
+
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+
+import org.bukkit.World;
+import org.bukkit.configuration.file.FileConfiguration;
+
+public final class WinterConfig {
+
+    private volatile boolean enabled = true;
+    private volatile Set<String> allowedWorlds = Collections.emptySet();
+    private volatile boolean convertBiomes = true;
+    private volatile String winterBiomeKey = "snowy_taiga";
+    private volatile boolean restoreMode = false;
+    private volatile boolean eternalStorm = true;
+    private volatile boolean accumulateSnow = true;
+    private volatile boolean freezeWater = true;
+    private volatile int maxSnowLayers = 2;
+    private volatile int maxBlockLight = 11;
+    private volatile int snowChecksPerPlayer = 6;
+    private volatile int snowRadius = 28;
+    private volatile boolean spawnSnowmen = true;
+    private volatile int maxGolemsNearPlayer = 3;
+    private volatile double playerSnowballDamage = 2.0;
+    private volatile double golemSnowballDamage = 1.0;
+    private volatile boolean snowballPvp = true;
+    private volatile int slownessTicks = 30;
+    private volatile int slownessAmplifier = 0;
+    private volatile boolean snowballParticles = true;
+
+    public void load(FileConfiguration cfg) {
+        enabled = cfg.getBoolean("enabled", true);
+
+        List<String> rawWorlds = cfg.getStringList("worlds");
+        if (rawWorlds == null || rawWorlds.isEmpty()) {
+            allowedWorlds = Collections.emptySet();
+        } else {
+            Set<String> set = new HashSet<>();
+            for (String w : rawWorlds) {
+                if (w != null && !w.isBlank()) {
+                    set.add(w.trim());
+                }
+            }
+            allowedWorlds = Collections.unmodifiableSet(set);
+        }
+
+        convertBiomes = cfg.getBoolean("convert-biomes", true);
+        String rawBiome = cfg.getString("winter-biome", "snowy_taiga");
+        winterBiomeKey = (rawBiome == null || rawBiome.isBlank())
+            ? "snowy_taiga"
+            : rawBiome.trim().toLowerCase(Locale.ROOT);
+        restoreMode = cfg.getBoolean("restore-mode", false);
+        eternalStorm = cfg.getBoolean("eternal-storm", true);
+        accumulateSnow = cfg.getBoolean("accumulate-snow", true);
+        freezeWater = cfg.getBoolean("freeze-water", true);
+        maxSnowLayers = clamp(cfg.getInt("max-snow-layers", 2), 1, 8);
+        maxBlockLight = clamp(cfg.getInt("max-block-light", 11), 0, 15);
+        snowChecksPerPlayer = clamp(cfg.getInt("snow-checks-per-player", 6), 1, 64);
+        snowRadius = clamp(cfg.getInt("snow-radius", 28), 6, 96);
+        spawnSnowmen = cfg.getBoolean("spawn-snowmen", true);
+        maxGolemsNearPlayer = clamp(cfg.getInt("max-golems-near-player", 3), 0, 32);
+        playerSnowballDamage = Math.max(0.0, cfg.getDouble("player-snowball-damage", 2.0));
+        golemSnowballDamage = Math.max(0.0, cfg.getDouble("golem-snowball-damage", 1.0));
+        snowballPvp = cfg.getBoolean("snowball-pvp", true);
+        slownessTicks = Math.max(0, cfg.getInt("slowness-ticks", 30));
+        slownessAmplifier = clamp(cfg.getInt("slowness-amplifier", 0), 0, 5);
+        snowballParticles = cfg.getBoolean("snowball-particles", true);
+    }
+
+    public boolean isWorldAllowed(World world) {
+        if (world == null || world.getEnvironment() != World.Environment.NORMAL) {
+            return false;
+        }
+        Set<String> filter = allowedWorlds;
+        return filter.isEmpty() || filter.contains(world.getName());
+    }
+
+    private static int clamp(int value, int min, int max) {
+        return Math.max(min, Math.min(max, value));
+    }
+
+    public boolean isEnabled() { return enabled; }
+    public void setEnabled(boolean enabled) { this.enabled = enabled; }
+
+    public boolean isConvertBiomes() { return convertBiomes; }
+    public String getWinterBiomeKey() { return winterBiomeKey; }
+
+    public boolean isRestoreMode() { return restoreMode; }
+    public void setRestoreMode(boolean restoreMode) { this.restoreMode = restoreMode; }
+
+    public boolean isEternalStorm() { return eternalStorm; }
+    public boolean isAccumulateSnow() { return accumulateSnow; }
+    public boolean isFreezeWater() { return freezeWater; }
+    public int getMaxSnowLayers() { return maxSnowLayers; }
+    public int getMaxBlockLight() { return maxBlockLight; }
+    public int getSnowChecksPerPlayer() { return snowChecksPerPlayer; }
+    public int getSnowRadius() { return snowRadius; }
+    public boolean isSpawnSnowmen() { return spawnSnowmen; }
+    public int getMaxGolemsNearPlayer() { return maxGolemsNearPlayer; }
+    public double getPlayerSnowballDamage() { return playerSnowballDamage; }
+    public double getGolemSnowballDamage() { return golemSnowballDamage; }
+    public boolean isSnowballPvp() { return snowballPvp; }
+    public int getSlownessTicks() { return slownessTicks; }
+    public int getSlownessAmplifier() { return slownessAmplifier; }
+    public boolean isSnowballParticles() { return snowballParticles; }
+}

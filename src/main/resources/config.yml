@@ -1,0 +1,39 @@
+# WinterEvent v1.0.0 — X1miyaStudio
+# Paper / Spigot / Purpur 1.21+
+
+# Master toggle for the winter event
+enabled: true
+
+# Restrict to specific world names (leave empty to affect all Overworld dimensions)
+worlds: []
+
+# Convert loaded Overworld surface biomes (Y=48..256) to a snowy biome for true vanilla snowfall.
+# Original 4x4 biome columns per chunk are backed up in plugins/WinterEvent/biomes_backup.txt.
+convert-biomes: true
+winter-biome: snowy_taiga
+
+# Set automatically by /winter restore to revert chunks back to their original biomes on load
+restore-mode: false
+
+# Keep snowfall active continuously and block weather from clearing
+eternal-storm: true
+
+# Extra snow layer accumulation and open-sky water freezing around players
+accumulate-snow: true
+freeze-water: true
+max-snow-layers: 2
+max-block-light: 11
+snow-checks-per-player: 6
+snow-radius: 28
+
+# Natural Snow Golem spawning near players
+spawn-snowmen: true
+max-golems-near-player: 3
+
+# Snowball combat settings (0 disables damage / slowness)
+player-snowball-damage: 2.0
+golem-snowball-damage: 1.0
+snowball-pvp: true
+slowness-ticks: 30
+slowness-amplifier: 0
+snowball-particles: true
