@@ -45,7 +45,7 @@ public final class WinterListener implements Listener {
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onSnowballDamage(EntityDamageByEntityEvent event) {
-        if (!config.isEnabled()) {
+        if (!config.isEnabled() && !config.isSnowballCombatAlways()) {
             return;
         }
         if (!(event.getDamager() instanceof Snowball snowball)) {

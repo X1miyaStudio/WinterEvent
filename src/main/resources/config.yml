@@ -31,6 +31,7 @@ spawn-snowmen: true
 max-golems-near-player: 3
 
 # Snowball combat settings (0 disables damage / slowness)
+snowball-combat-always: false
 player-snowball-damage: 2.0
 golem-snowball-damage: 1.0
 snowball-pvp: true

@@ -48,6 +48,7 @@ snow-radius: 28
 spawn-snowmen: true
 max-golems-near-player: 3
 
+snowball-combat-always: false
 player-snowball-damage: 2.0
 golem-snowball-damage: 1.0
 snowball-pvp: true

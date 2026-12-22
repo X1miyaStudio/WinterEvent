@@ -25,6 +25,7 @@ public final class WinterConfig {
     private volatile int snowRadius = 28;
     private volatile boolean spawnSnowmen = true;
     private volatile int maxGolemsNearPlayer = 3;
+    private volatile boolean snowballCombatAlways = false;
     private volatile double playerSnowballDamage = 2.0;
     private volatile double golemSnowballDamage = 1.0;
     private volatile boolean snowballPvp = true;
@@ -63,6 +64,7 @@ public final class WinterConfig {
         snowRadius = clamp(cfg.getInt("snow-radius", 28), 6, 96);
         spawnSnowmen = cfg.getBoolean("spawn-snowmen", true);
         maxGolemsNearPlayer = clamp(cfg.getInt("max-golems-near-player", 3), 0, 32);
+        snowballCombatAlways = cfg.getBoolean("snowball-combat-always", false);
         playerSnowballDamage = Math.max(0.0, cfg.getDouble("player-snowball-damage", 2.0));
         golemSnowballDamage = Math.max(0.0, cfg.getDouble("golem-snowball-damage", 1.0));
         snowballPvp = cfg.getBoolean("snowball-pvp", true);
@@ -101,6 +103,7 @@ public final class WinterConfig {
     public int getSnowRadius() { return snowRadius; }
     public boolean isSpawnSnowmen() { return spawnSnowmen; }
     public int getMaxGolemsNearPlayer() { return maxGolemsNearPlayer; }
+    public boolean isSnowballCombatAlways() { return snowballCombatAlways; }
     public double getPlayerSnowballDamage() { return playerSnowballDamage; }
     public double getGolemSnowballDamage() { return golemSnowballDamage; }
     public boolean isSnowballPvp() { return snowballPvp; }
