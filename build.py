@@ -212,7 +212,7 @@ public interface World {
     Chunk[] getLoadedChunks();
     Entity spawnEntity(Location loc, EntityType type);
     List<Player> getPlayers();
-    Collection<Entity> getEntities();
+    List<Entity> getEntities();
     void spawnParticle(Particle p, double x, double y, double z, int count, double ox, double oy, double oz, double extra);
 }""",
     "org/bukkit/scheduler/BukkitTask.java": "package org.bukkit.scheduler; public interface BukkitTask { void cancel(); }",
