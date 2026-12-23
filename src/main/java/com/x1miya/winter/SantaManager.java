@@ -82,6 +82,7 @@ public final class SantaManager {
     private final HttpClient httpClient;
     private final Map<UUID, Long> lastWishMs = new HashMap<>();
     private final List<SantaSleighSequence> activeSequences = new ArrayList<>();
+    private final List<PendingDelivery> pendingDeliveries = new ArrayList<>();
 
     public SantaManager(WinterPlugin plugin, WinterConfig config) {
         this.plugin = plugin;
@@ -93,6 +94,7 @@ public final class SantaManager {
     }
 
     public void cleanupAllActive() {
+        pendingDeliveries.clear();
         List<SantaSleighSequence> copy = new ArrayList<>(activeSequences);
         activeSequences.clear();
         for (SantaSleighSequence seq : copy) {
@@ -235,7 +237,7 @@ public final class SantaManager {
             // Delay 1.5s so player hears & sees Santa pick up the letter after closing the barrel/chest
             plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
                 playMagicEffect(boxLoc);
-                player.sendMessage("§c[Дед Мороз] §fПисьмо забрал! Готовлю твой подарок — скоро прилечу на санях...");
+                player.sendMessage(buildPickupNotice(player.getWorld(), true));
                 fulfillWish(player, wishText, targetInv, boxLoc);
             }, 30L);
             return true;
@@ -264,19 +266,39 @@ public final class SantaManager {
         lastWishMs.put(player.getUniqueId(), System.currentTimeMillis());
         appendWishLog(player.getName(), source, clean);
         notifyAdmins("§c[Письмо Деду Морозу] §e" + player.getName() + "§7: §f" + clean);
-        player.sendMessage("§c[Дед Мороз] §fПисьмо получил! Готовлю твой подарок — скоро прилечу на санях...");
+        player.sendMessage(buildPickupNotice(player.getWorld(), false));
         playMagicEffect(player.getLocation().add(0, 1.2, 0));
         fulfillWish(player, clean, null, null);
     }
 
+    private String buildPickupNotice(World w, boolean fromBox) {
+        String verb = fromBox ? "Письмо забрал!" : "Письмо получил!";
+        if (config.isSantaNightOnly() && !isSantaNight(w)) {
+            return "§c[Дед Мороз] §f" + verb + " Прилечу на санях, когда опустится ночь...";
+        }
+        return "§c[Дед Мороз] §f" + verb + " Готовлю твой подарок — скоро прилечу на санях...";
+    }
+
+    private static boolean isSantaNight(World w) {
+        if (w == null) {
+            return true;
+        }
+        long t = w.getTime();
+        return t >= 12800L && t <= 23200L;
+    }
+
     private void fulfillWish(Player player, String wishText, Inventory containerInv, Location boxLoc) {
-        final long startMs = System.currentTimeMillis();
-        final long targetDelayMs = config.getSantaDeliveryDelaySeconds() * 1000L;
+        int minSec = config.getSantaMinDeliveryDelaySeconds();
+        int maxSec = Math.max(minSec, config.getSantaMaxDeliveryDelaySeconds());
+        long delaySec = (minSec == maxSec)
+            ? minSec
+            : ThreadLocalRandom.current().nextInt(minSec, maxSec + 1);
+        final long readyAtMs = System.currentTimeMillis() + (delaySec * 1000L);
         String apiKey = config.getGeminiApiKey();
 
         if (!config.isSantaAiEnabled() || apiKey == null || apiKey.isBlank()) {
-            scheduleSleighDelivery(
-                player, containerInv, boxLoc, targetDelayMs,
+            enqueueDelivery(
+                player, containerInv, boxLoc, readyAtMs,
                 "Хо-хо-хо! Получил твоё письмо! Держи зимний подарок от меня.",
                 rollFallbackGifts()
             );
@@ -285,53 +307,106 @@ public final class SantaManager {
 
         plugin.getServer().getScheduler().runTaskAsynchronously(plugin, () -> {
             WishDecision decision = callGeminiAi(player.getName(), wishText, apiKey);
-            long elapsed = System.currentTimeMillis() - startMs;
-            long remainingMs = Math.max(0L, targetDelayMs - elapsed);
             plugin.getServer().getScheduler().runTask(plugin, () -> {
                 if (decision == null) {
-                    scheduleSleighDelivery(
-                        player, containerInv, boxLoc, remainingMs,
+                    enqueueDelivery(
+                        player, containerInv, boxLoc, readyAtMs,
                         "Хо-хо-хо! Вьюга заглушила радио на Северном полюсе, так что держи мой фирменный подарок!",
                         rollFallbackGifts()
                     );
                 } else {
-                    scheduleSleighDelivery(player, containerInv, boxLoc, remainingMs, decision.reply, decision.items);
+                    enqueueDelivery(player, containerInv, boxLoc, readyAtMs, decision.reply, decision.items);
                 }
             });
         });
     }
 
-    private void scheduleSleighDelivery(
+    private void enqueueDelivery(
         Player player,
         Inventory containerInv,
         Location boxLoc,
-        long delayMs,
+        long readyAtMs,
         String reply,
         List<ItemStack> gifts
     ) {
-        long delayTicks = Math.max(1L, delayMs / 50L);
-        plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
-            if (!player.isOnline() && containerInv == null) {
-                return;
-            }
-            launchSleighSequence(player, containerInv, boxLoc, reply, gifts);
-        }, delayTicks);
+        pendingDeliveries.add(new PendingDelivery(player, containerInv, boxLoc, readyAtMs, reply, gifts));
     }
 
-    private boolean launchSleighSequence(
-        Player player,
-        Inventory containerInv,
-        Location boxLoc,
-        String reply,
-        List<ItemStack> gifts
-    ) {
+    public void tickDeliveryQueue() {
+        if (pendingDeliveries.isEmpty()) {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        double clusterRadius = config.getSantaClusterRadius();
+        double clusterR2 = clusterRadius * clusterRadius;
+
+        // Drop entries whose player logged off and had no container target
+        pendingDeliveries.removeIf(pd -> pd.containerInv == null && (pd.player == null || !pd.player.isOnline()));
+
+        for (int i = 0; i < pendingDeliveries.size(); i++) {
+            PendingDelivery anchor = pendingDeliveries.get(i);
+            if (now < anchor.readyAtMs) {
+                continue;
+            }
+            Location anchorLoc = anchor.resolveFocus();
+            if (anchorLoc == null || anchorLoc.getWorld() == null) {
+                continue;
+            }
+            World w = anchorLoc.getWorld();
+            if (config.isSantaNightOnly() && !isSantaNight(w)) {
+                continue;
+            }
+            if (hasActiveSantaNear(w, anchorLoc, clusterR2)) {
+                continue;
+            }
+
+            // Batch ALL queued deliveries within cluster-radius into ONE Santa sleigh run!
+            List<PendingDelivery> batch = new ArrayList<>();
+            batch.add(anchor);
+            for (int j = 0; j < pendingDeliveries.size(); j++) {
+                if (j == i) {
+                    continue;
+                }
+                PendingDelivery cand = pendingDeliveries.get(j);
+                Location candLoc = cand.resolveFocus();
+                if (candLoc != null && candLoc.getWorld() == w && candLoc.distanceSquared(anchorLoc) <= clusterR2) {
+                    batch.add(cand);
+                }
+            }
+            pendingDeliveries.removeAll(batch);
+
+            List<SantaSleighSequence.DeliveryStop> stops = new ArrayList<>();
+            for (PendingDelivery pd : batch) {
+                stops.add(new SantaSleighSequence.DeliveryStop(
+                    pd.player,
+                    pd.boxLoc,
+                    () -> deliverGift(pd.player, pd.containerInv, pd.boxLoc, pd.reply, pd.gifts)
+                ));
+            }
+            launchSleighStops(stops);
+            return; // Launch at most one new sleigh per tick
+        }
+    }
+
+    private boolean hasActiveSantaNear(World w, Location loc, double r2) {
+        for (SantaSleighSequence seq : activeSequences) {
+            Location a = seq.getCurrentAnchor();
+            if (a != null && a.getWorld() == w && a.distanceSquared(loc) <= r2) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean launchSleighStops(List<SantaSleighSequence.DeliveryStop> stops) {
+        if (stops.isEmpty()) {
+            return false;
+        }
         final SantaSleighSequence[] holder = new SantaSleighSequence[1];
         SantaSleighSequence seq = new SantaSleighSequence(
             plugin,
             this,
-            player,
-            boxLoc,
-            () -> deliverGift(player, containerInv, boxLoc, reply, gifts),
+            stops,
             () -> activeSequences.remove(holder[0])
         );
         holder[0] = seq;
@@ -339,7 +414,11 @@ public final class SantaManager {
             activeSequences.add(seq);
             return true;
         }
-        deliverGift(player, containerInv, boxLoc, reply, gifts);
+        for (SantaSleighSequence.DeliveryStop stop : stops) {
+            if (stop.onDeliver != null) {
+                stop.onDeliver.run();
+            }
+        }
         return false;
     }
 
@@ -547,13 +626,38 @@ public final class SantaManager {
         if (target == null || !target.isOnline()) {
             return false;
         }
-        return launchSleighSequence(
-            target,
-            null,
-            null,
-            "Хо-хо-хо, §e" + target.getName() + "§f! Я прилетел с зимним подарком!",
-            rollFallbackGifts()
+        List<SantaSleighSequence.DeliveryStop> stops = List.of(
+            new SantaSleighSequence.DeliveryStop(
+                target,
+                null,
+                () -> deliverGift(
+                    target,
+                    null,
+                    null,
+                    "Хо-хо-хо, §e" + target.getName() + "§f! Я прилетел с зимним подарком!",
+                    rollFallbackGifts()
+                )
+            )
         );
+        return launchSleighStops(stops);
+    }
+
+    public void teleportRetainingPassengers(Entity vehicle, Location dest) {
+        if (vehicle == null || !vehicle.isValid() || dest == null) {
+            return;
+        }
+        try {
+            Class<?> flagClass = Class.forName("io.papermc.paper.entity.TeleportFlag");
+            Class<?> stateClass = Class.forName("io.papermc.paper.entity.TeleportFlag$EntityState");
+            Object retain = stateClass.getField("RETAIN_PASSENGERS").get(null);
+            Object flagArray = java.lang.reflect.Array.newInstance(flagClass, 1);
+            java.lang.reflect.Array.set(flagArray, 0, retain);
+            Entity.class.getMethod("teleport", Location.class, flagArray.getClass())
+                .invoke(vehicle, dest, flagArray);
+            return;
+        } catch (Throwable ignored) {
+        }
+        vehicle.teleport(dest);
     }
 
     public LivingEntity spawnSantaEntity(World w, Location spawnLoc) {
@@ -611,10 +715,18 @@ public final class SantaManager {
     }
 
     private boolean applySantaMannequinStyle(LivingEntity mannequin) {
-        // Hide the default gray "NPC" subtitle using the public Mannequin interface
+        // Hide the default gray "NPC" subtitle (Paper 26.3 uses setDescription(null) + hide_description:1b)
         try {
             Class<?> mqClass = Class.forName("org.bukkit.entity.Mannequin");
-            mqClass.getMethod("setHideDescription", boolean.class).invoke(mannequin, true);
+            Class<?> compClass = Class.forName("net.kyori.adventure.text.Component");
+            mqClass.getMethod("setDescription", compClass).invoke(mannequin, (Object) null);
+        } catch (Throwable ignored) {
+        }
+        try {
+            plugin.getServer().dispatchCommand(
+                plugin.getServer().getConsoleSender(),
+                "data merge entity " + mannequin.getUniqueId() + " {hide_description:1b}"
+            );
         } catch (Throwable ignored) {
         }
         try {
@@ -800,4 +912,32 @@ public final class SantaManager {
     }
 
     private record WishDecision(String reply, List<ItemStack> items) {}
+
+    private static final class PendingDelivery {
+        final Player player;
+        final Inventory containerInv;
+        final Location boxLoc;
+        final long readyAtMs;
+        final String reply;
+        final List<ItemStack> gifts;
+
+        PendingDelivery(Player player, Inventory containerInv, Location boxLoc, long readyAtMs, String reply, List<ItemStack> gifts) {
+            this.player = player;
+            this.containerInv = containerInv;
+            this.boxLoc = boxLoc;
+            this.readyAtMs = readyAtMs;
+            this.reply = reply;
+            this.gifts = gifts;
+        }
+
+        Location resolveFocus() {
+            if (boxLoc != null && boxLoc.getWorld() != null) {
+                return boxLoc.clone();
+            }
+            if (player != null && player.isOnline()) {
+                return player.getLocation();
+            }
+            return null;
+        }
+    }
 }

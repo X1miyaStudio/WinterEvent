@@ -42,7 +42,7 @@ public final class WinterPlugin extends JavaPlugin {
 
         loopTask = getServer().getScheduler().runTaskTimer(
             this,
-            new WinterTask(this, winterConfig, biomeManager),
+            new WinterTask(this, winterConfig, biomeManager, santaManager),
             20L,
             10L
         );

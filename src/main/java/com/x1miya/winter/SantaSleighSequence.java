@@ -22,73 +22,106 @@ import org.joml.Vector3f;
 
 public final class SantaSleighSequence {
 
-    private static final int PHASE_FLY_IN = 0;      // 70 ticks (3.5s)
-    private static final int PHASE_WALK_TO = 1;     // 50 ticks (2.5s)
-    private static final int PHASE_DELIVER = 2;     // 60 ticks (3.0s)
-    private static final int PHASE_WALK_BACK = 3;   // 50 ticks (2.5s)
-    private static final int PHASE_TAKEOFF = 4;     // 70 ticks (3.5s)
+    public static final class DeliveryStop {
+        public final Player player;
+        public final Location dropPoint;
+        public final Runnable onDeliver;
+
+        public DeliveryStop(Player player, Location dropPoint, Runnable onDeliver) {
+            this.player = player;
+            this.dropPoint = dropPoint;
+            this.onDeliver = onDeliver;
+        }
+
+        public Location resolveFocus() {
+            if (dropPoint != null && dropPoint.getWorld() != null) {
+                return dropPoint.clone();
+            }
+            if (player != null && player.isOnline()) {
+                return player.getLocation();
+            }
+            return null;
+        }
+    }
+
+    private static final int PHASE_FLY_IN = 0;       // 70 ticks (3.5s)
+    private static final int PHASE_WALK_TO = 1;      // 45 ticks (2.25s)
+    private static final int PHASE_DELIVER = 2;      // 55 ticks (2.75s)
+    private static final int PHASE_WALK_BACK = 3;    // 45 ticks (2.25s)
+    private static final int PHASE_HOP_SLEIGH = 4;   // 65 ticks (3.25s) fly sleigh to next distant stop
+    private static final int PHASE_TAKEOFF = 5;      // 70 ticks (3.5s)
+
+    private static final double SANTA_SEAT_Y = 0.35;
+    private static final double WALK_MAX_DIST = 18.0;
 
     private final WinterPlugin plugin;
     private final SantaManager santaManager;
-    private final Player player;
-    private final Location dropPoint;
-    private final Runnable onDeliverGift;
+    private final List<DeliveryStop> stops;
     private final Runnable onFinished;
 
     private final List<Entity> allEntities = new ArrayList<>();
     private final List<BlockDisplay> sleighParts = new ArrayList<>();
     private final List<Horse> reindeer = new ArrayList<>();
+    private BlockDisplay seatMount;
     private LivingEntity santa;
     private BukkitTask animTask;
 
     private World world;
+    private int currentStopIndex = 0;
     private Location landLoc;
-    private Location approachStart;
-    private Location takeoffEnd;
-    private Location santaSeatOffset;
-    private Location santaStandSpot;
+    private Location flightStart;
+    private Location flightEnd;
+    private Location walkStart;
+    private Location walkEnd;
+    private Location santaSeatLoc;
     private float flightYaw;
 
     private int phase = PHASE_FLY_IN;
     private int phaseTick = 0;
-    private boolean giftDelivered = false;
+    private boolean stopDelivered = false;
     private boolean cleanedUp = false;
 
     public SantaSleighSequence(
         WinterPlugin plugin,
         SantaManager santaManager,
-        Player player,
-        Location dropPoint,
-        Runnable onDeliverGift,
+        List<DeliveryStop> stops,
         Runnable onFinished
     ) {
         this.plugin = plugin;
         this.santaManager = santaManager;
-        this.player = player;
-        this.dropPoint = dropPoint;
-        this.onDeliverGift = onDeliverGift;
+        this.stops = new ArrayList<>(stops);
         this.onFinished = onFinished;
     }
 
+    public Location getCurrentAnchor() {
+        if (landLoc != null) {
+            return landLoc;
+        }
+        if (!stops.isEmpty()) {
+            return stops.get(0).resolveFocus();
+        }
+        return null;
+    }
+
     public boolean start() {
-        Location focus = resolveFocusLocation();
+        if (stops.isEmpty()) {
+            return false;
+        }
+        Location focus = stops.get(0).resolveFocus();
         if (focus == null || focus.getWorld() == null) {
             return false;
         }
         this.world = focus.getWorld();
-
-        // Pick an open landing spot ~8 blocks away from the player/container without breaking any blocks
         this.landLoc = findSafeLandingSpot(focus);
-        // Sleigh approaches from one side and takes off continuing forward smoothly
+
         double dx = focus.getX() - landLoc.getX();
         double dz = focus.getZ() - landLoc.getZ();
-        // Perpendicular tangent flight direction so the sleigh sweeps cleanly past the player
         double len = Math.hypot(dx, dz);
         double dirX = (len > 0.1) ? (-dz / len) : 1.0;
         double dirZ = (len > 0.1) ? (dx / len) : 0.0;
         this.flightYaw = (float) Math.toDegrees(Math.atan2(-dirX, dirZ));
 
-        this.approachStart = new Location(
+        this.flightStart = new Location(
             world,
             landLoc.getX() - dirX * 26.0,
             landLoc.getY() + 18.0,
@@ -96,29 +129,19 @@ public final class SantaSleighSequence {
             flightYaw,
             18.0f
         );
-        this.takeoffEnd = new Location(
-            world,
-            landLoc.getX() + dirX * 28.0,
-            landLoc.getY() + 22.0,
-            landLoc.getZ() + dirZ * 28.0,
-            flightYaw,
-            -22.0f
-        );
+        this.flightEnd = landLoc.clone();
+        this.santaSeatLoc = new Location(world, landLoc.getX(), landLoc.getY() + SANTA_SEAT_Y, landLoc.getZ(), flightYaw, 0.0f);
 
-        // Santa's seat sits slightly above sleigh floor
-        this.santaSeatOffset = new Location(world, landLoc.getX(), landLoc.getY() + 0.65, landLoc.getZ(), flightYaw, 0.0f);
-        this.santaStandSpot = computeStandSpot(focus, landLoc);
-
-        spawnSleighModel(approachStart);
-        spawnReindeer(approachStart);
-        this.santa = santaManager.spawnSantaEntity(world, approachStart.clone().add(0, 0.65, 0));
+        spawnSleighModel(flightStart);
+        spawnReindeer(flightStart);
+        this.seatMount = spawnSeatMount(flightStart);
+        this.santa = santaManager.spawnSantaEntity(world, flightStart.clone().add(0, SANTA_SEAT_Y, 0));
         if (this.santa != null) {
             allEntities.add(this.santa);
+            mountSantaInSleigh(flightStart);
         }
 
-        if (player != null && player.isOnline()) {
-            player.sendMessage("§c[Дед Мороз] §7*В небе слышен звон колокольчиков...*");
-        }
+        notifyStopPlayers("§c[Дед Мороз] §7*В небе слышен звон колокольчиков...*");
         world.playSound(landLoc, Sound.BLOCK_NOTE_BLOCK_CHIME, 1.2f, 1.15f);
 
         this.animTask = plugin.getServer().getScheduler().runTaskTimer(plugin, this::tick, 1L, 1L);
@@ -136,6 +159,7 @@ public final class SantaSleighSequence {
             case PHASE_WALK_TO -> tickWalkTo();
             case PHASE_DELIVER -> tickDeliver();
             case PHASE_WALK_BACK -> tickWalkBack();
+            case PHASE_HOP_SLEIGH -> tickHopSleigh();
             case PHASE_TAKEOFF -> tickTakeoff();
             default -> cleanup();
         }
@@ -143,11 +167,10 @@ public final class SantaSleighSequence {
 
     private void tickFlyIn() {
         double t = Math.min(1.0, phaseTick / 70.0);
-        // Smooth ease-out landing curve
         double ease = 1.0 - Math.pow(1.0 - t, 3.0);
-        double x = lerp(approachStart.getX(), landLoc.getX(), ease);
-        double y = lerp(approachStart.getY(), landLoc.getY(), ease) + Math.sin(t * Math.PI) * 1.5;
-        double z = lerp(approachStart.getZ(), landLoc.getZ(), ease);
+        double x = lerp(flightStart.getX(), landLoc.getX(), ease);
+        double y = lerp(flightStart.getY(), landLoc.getY(), ease) + Math.sin(t * Math.PI) * 1.5;
+        double z = lerp(flightStart.getZ(), landLoc.getZ(), ease);
         float pitch = (float) lerp(18.0, 0.0, ease);
 
         Location cur = new Location(world, x, y, z, flightYaw, pitch);
@@ -161,29 +184,33 @@ public final class SantaSleighSequence {
         }
 
         if (phaseTick >= 70) {
-            // Park sleigh flat on the landing spot
-            Location parked = new Location(world, landLoc.getX(), landLoc.getY(), landLoc.getZ(), flightYaw, 0.0f);
-            moveSleigh(parked, false);
-            this.santaSeatOffset = parked.clone().add(0, 0.65, 0);
-            Location focus = resolveFocusLocation();
-            if (focus != null) {
-                this.santaStandSpot = computeStandSpot(focus, landLoc);
-            }
-            phase = PHASE_WALK_TO;
-            phaseTick = 0;
+            parkSleighAndWalkToCurrentStop();
         }
     }
 
+    private void parkSleighAndWalkToCurrentStop() {
+        Location parked = new Location(world, landLoc.getX(), landLoc.getY(), landLoc.getZ(), flightYaw, 0.0f);
+        moveSleigh(parked, false);
+        this.santaSeatLoc = parked.clone().add(0, SANTA_SEAT_Y, 0);
+
+        dismountSanta();
+        DeliveryStop stop = stops.get(currentStopIndex);
+        Location focus = stop.resolveFocus();
+        this.walkStart = santaSeatLoc.clone();
+        this.walkEnd = (focus != null) ? computeStandSpot(focus, landLoc) : landLoc.clone().add(2, 0, 0);
+        this.stopDelivered = false;
+        this.phase = PHASE_WALK_TO;
+        this.phaseTick = 0;
+    }
+
     private void tickWalkTo() {
-        double t = Math.min(1.0, phaseTick / 50.0);
+        double t = Math.min(1.0, phaseTick / 45.0);
         double ease = smoothStep(t);
-        Location start = santaSeatOffset;
-        Location end = santaStandSpot;
-        double x = lerp(start.getX(), end.getX(), ease);
-        double z = lerp(start.getZ(), end.getZ(), ease);
-        double groundY = sampleWalkY(x, z, lerp(start.getY(), end.getY(), ease));
-        double bob = Math.abs(Math.sin(phaseTick * 0.45)) * 0.12;
-        float yaw = lookYaw(x, z, end.getX(), end.getZ());
+        double x = lerp(walkStart.getX(), walkEnd.getX(), ease);
+        double z = lerp(walkStart.getZ(), walkEnd.getZ(), ease);
+        double groundY = sampleWalkY(x, z, lerp(walkStart.getY(), walkEnd.getY(), ease));
+        double bob = Math.abs(Math.sin(phaseTick * 0.45)) * 0.11;
+        float yaw = lookYaw(x, z, walkEnd.getX(), walkEnd.getZ());
 
         if (santa != null && santa.isValid()) {
             santa.teleport(new Location(world, x, groundY + bob, z, yaw, 0.0f));
@@ -192,45 +219,66 @@ public final class SantaSleighSequence {
             world.spawnParticle(Particle.SNOWFLAKE, x, groundY + 0.15, z, 3, 0.18, 0.08, 0.18, 0.01);
         }
 
-        if (phaseTick >= 50) {
+        if (phaseTick >= 45) {
             phase = PHASE_DELIVER;
             phaseTick = 0;
         }
     }
 
     private void tickDeliver() {
-        if (phaseTick == 1 && !giftDelivered) {
-            giftDelivered = true;
-            Location focus = resolveFocusLocation();
+        DeliveryStop stop = stops.get(currentStopIndex);
+        if (phaseTick == 1 && !stopDelivered) {
+            stopDelivered = true;
+            Location focus = stop.resolveFocus();
             if (santa != null && santa.isValid() && focus != null) {
                 Location sl = santa.getLocation();
                 float yaw = lookYaw(sl.getX(), sl.getZ(), focus.getX(), focus.getZ());
                 santa.teleport(new Location(world, sl.getX(), sl.getY(), sl.getZ(), yaw, 0.0f));
             }
-            if (onDeliverGift != null) {
-                onDeliverGift.run();
+            if (stop.onDeliver != null) {
+                stop.onDeliver.run();
             }
         }
         if (phaseTick % 10 == 0 && santa != null && santa.isValid()) {
             Location sl = santa.getLocation();
             world.spawnParticle(Particle.SNOWFLAKE, sl.getX(), sl.getY() + 1.4, sl.getZ(), 6, 0.4, 0.4, 0.4, 0.02);
         }
-        if (phaseTick >= 60) {
+
+        if (phaseTick >= 55) {
+            // Check if there is another stop in this batch!
+            int nextIdx = currentStopIndex + 1;
+            if (nextIdx < stops.size()) {
+                Location nextFocus = stops.get(nextIdx).resolveFocus();
+                if (nextFocus != null && nextFocus.getWorld() == world) {
+                    double distFromSleigh = nextFocus.distance(landLoc);
+                    if (distFromSleigh <= WALK_MAX_DIST) {
+                        // Close enough — walk directly on foot to the next recipient!
+                        currentStopIndex = nextIdx;
+                        walkStart = (santa != null && santa.isValid()) ? santa.getLocation() : walkEnd.clone();
+                        walkEnd = computeStandSpot(nextFocus, walkStart);
+                        stopDelivered = false;
+                        phase = PHASE_WALK_TO;
+                        phaseTick = 0;
+                        return;
+                    }
+                }
+            }
+            // Otherwise walk back to the sleigh (either to hop to a farther stop or to take off!)
+            walkStart = (santa != null && santa.isValid()) ? santa.getLocation() : walkEnd.clone();
+            walkEnd = santaSeatLoc.clone();
             phase = PHASE_WALK_BACK;
             phaseTick = 0;
         }
     }
 
     private void tickWalkBack() {
-        double t = Math.min(1.0, phaseTick / 50.0);
+        double t = Math.min(1.0, phaseTick / 45.0);
         double ease = smoothStep(t);
-        Location start = santaStandSpot;
-        Location end = santaSeatOffset;
-        double x = lerp(start.getX(), end.getX(), ease);
-        double z = lerp(start.getZ(), end.getZ(), ease);
-        double groundY = sampleWalkY(x, z, lerp(start.getY(), end.getY(), ease));
-        double bob = Math.abs(Math.sin(phaseTick * 0.45)) * 0.12;
-        float yaw = lookYaw(x, z, end.getX(), end.getZ());
+        double x = lerp(walkStart.getX(), walkEnd.getX(), ease);
+        double z = lerp(walkStart.getZ(), walkEnd.getZ(), ease);
+        double groundY = sampleWalkY(x, z, lerp(walkStart.getY(), walkEnd.getY(), ease));
+        double bob = Math.abs(Math.sin(phaseTick * 0.45)) * 0.11;
+        float yaw = lookYaw(x, z, walkEnd.getX(), walkEnd.getZ());
 
         if (santa != null && santa.isValid()) {
             santa.teleport(new Location(world, x, groundY + bob, z, yaw, 0.0f));
@@ -239,23 +287,74 @@ public final class SantaSleighSequence {
             world.spawnParticle(Particle.SNOWFLAKE, x, groundY + 0.15, z, 3, 0.18, 0.08, 0.18, 0.01);
         }
 
-        if (phaseTick >= 50) {
-            if (player != null && player.isOnline()) {
-                player.sendMessage("§c[Дед Мороз] §fДо новых встреч, §e" + player.getName() + "§f! С наступающим!");
+        if (phaseTick >= 45) {
+            mountSantaInSleigh(new Location(world, landLoc.getX(), landLoc.getY(), landLoc.getZ(), flightYaw, 0.0f));
+            int nextIdx = currentStopIndex + 1;
+            if (nextIdx < stops.size()) {
+                Location nextFocus = stops.get(nextIdx).resolveFocus();
+                if (nextFocus != null && nextFocus.getWorld() == world) {
+                    // Fly the sleigh over to the next player's spot!
+                    currentStopIndex = nextIdx;
+                    this.flightStart = landLoc.clone();
+                    this.landLoc = findSafeLandingSpot(nextFocus);
+                    this.flightEnd = landLoc.clone();
+                    this.flightYaw = lookYaw(flightStart.getX(), flightStart.getZ(), flightEnd.getX(), flightEnd.getZ());
+                    world.playSound(flightStart, Sound.BLOCK_NOTE_BLOCK_CHIME, 1.1f, 1.3f);
+                    this.phase = PHASE_HOP_SLEIGH;
+                    this.phaseTick = 0;
+                    return;
+                }
             }
+            // All stops delivered — say goodbye and take off!
+            notifyStopPlayers("§c[Дед Мороз] §fДо новых встреч! С наступающим!");
             world.playSound(landLoc, Sound.BLOCK_NOTE_BLOCK_CHIME, 1.2f, 1.35f);
-            phase = PHASE_TAKEOFF;
-            phaseTick = 0;
+            double yawRad = Math.toRadians(flightYaw);
+            double dirX = -Math.sin(yawRad);
+            double dirZ = Math.cos(yawRad);
+            this.flightStart = landLoc.clone();
+            this.flightEnd = new Location(
+                world,
+                landLoc.getX() + dirX * 28.0,
+                landLoc.getY() + 22.0,
+                landLoc.getZ() + dirZ * 28.0,
+                flightYaw,
+                -22.0f
+            );
+            this.phase = PHASE_TAKEOFF;
+            this.phaseTick = 0;
+        }
+    }
+
+    private void tickHopSleigh() {
+        double t = Math.min(1.0, phaseTick / 65.0);
+        double ease = smoothStep(t);
+        double x = lerp(flightStart.getX(), flightEnd.getX(), ease);
+        double z = lerp(flightStart.getZ(), flightEnd.getZ(), ease);
+        double arcHeight = Math.sin(t * Math.PI) * 11.0;
+        double y = lerp(flightStart.getY(), flightEnd.getY(), ease) + arcHeight;
+        float pitch = (float) (-Math.cos(t * Math.PI) * 18.0);
+
+        Location cur = new Location(world, x, y, z, flightYaw, pitch);
+        moveSleigh(cur, true);
+
+        if (phaseTick % 2 == 0) {
+            spawnSleighTrail(cur);
+        }
+        if (phaseTick == 15 || phaseTick == 45) {
+            world.playSound(cur, Sound.BLOCK_NOTE_BLOCK_CHIME, 1.0f, 1.25f);
+        }
+
+        if (phaseTick >= 65) {
+            parkSleighAndWalkToCurrentStop();
         }
     }
 
     private void tickTakeoff() {
         double t = Math.min(1.0, phaseTick / 70.0);
-        // Smooth ease-in acceleration into the sky
         double ease = t * t * t;
-        double x = lerp(landLoc.getX(), takeoffEnd.getX(), ease);
-        double y = lerp(landLoc.getY(), takeoffEnd.getY(), ease);
-        double z = lerp(landLoc.getZ(), takeoffEnd.getZ(), ease);
+        double x = lerp(flightStart.getX(), flightEnd.getX(), ease);
+        double y = lerp(flightStart.getY(), flightEnd.getY(), ease);
+        double z = lerp(flightStart.getZ(), flightEnd.getZ(), ease);
         float pitch = (float) lerp(0.0, -24.0, Math.min(1.0, t * 1.4));
 
         Location cur = new Location(world, x, y, z, flightYaw, pitch);
@@ -293,17 +392,73 @@ public final class SantaSleighSequence {
                 continue;
             }
             double side = (i == 0) ? -0.78 : 0.78;
-            double hx = center.getX() + fx * 3.3 + rx * side;
+            double hx = center.getX() + fx * 3.25 + rx * side;
             double hy = center.getY() + 0.15 + liftY;
-            double hz = center.getZ() + fz * 3.3 + rz * side;
+            double hz = center.getZ() + fz * 3.25 + rz * side;
             h.teleport(new Location(world, hx, hy, hz, center.getYaw(), center.getPitch()));
         }
 
         if (includeSanta && santa != null && santa.isValid()) {
-            double sx = center.getX() + fx * 0.15;
-            double sy = center.getY() + 0.65;
-            double sz = center.getZ() + fz * 0.15;
-            santa.teleport(new Location(world, sx, sy, sz, center.getYaw(), 0.0f));
+            Location seatPos = computeSeatWorldLoc(center);
+            if (seatMount != null && seatMount.isValid()) {
+                santaManager.teleportRetainingPassengers(seatMount, seatPos);
+                if (!seatMount.getPassengers().contains(santa)) {
+                    seatMount.addPassenger(santa);
+                }
+            } else {
+                santa.teleport(seatPos);
+            }
+        }
+    }
+
+    private BlockDisplay spawnSeatMount(Location center) {
+        Location seatPos = computeSeatWorldLoc(center);
+        Entity ent = world.spawnEntity(seatPos, EntityType.BLOCK_DISPLAY);
+        if (!(ent instanceof BlockDisplay bd)) {
+            if (ent != null) {
+                ent.remove();
+            }
+            return null;
+        }
+        bd.addScoreboardTag(SantaManager.SANTA_TAG);
+        bd.setBlock(Material.AIR.createBlockData());
+        bd.setTeleportDuration(2);
+        allEntities.add(bd);
+        return bd;
+    }
+
+    private Location computeSeatWorldLoc(Location center) {
+        double yawRad = Math.toRadians(center.getYaw());
+        double fx = -Math.sin(yawRad);
+        double fz = Math.cos(yawRad);
+        return new Location(
+            world,
+            center.getX() + fx * 0.14,
+            center.getY() + 0.72,
+            center.getZ() + fz * 0.14,
+            center.getYaw(),
+            0.0f
+        );
+    }
+
+    private void mountSantaInSleigh(Location sleighCenter) {
+        if (santa == null || !santa.isValid() || seatMount == null || !seatMount.isValid()) {
+            return;
+        }
+        Location seatPos = computeSeatWorldLoc(sleighCenter);
+        santaManager.teleportRetainingPassengers(seatMount, seatPos);
+        if (!seatMount.getPassengers().contains(santa)) {
+            santa.teleport(seatPos);
+            seatMount.addPassenger(santa);
+        }
+    }
+
+    private void dismountSanta() {
+        if (seatMount != null && seatMount.isValid()) {
+            seatMount.eject();
+        }
+        if (santa != null && santa.isValid()) {
+            santa.leaveVehicle();
         }
     }
 
@@ -322,9 +477,9 @@ public final class SantaSleighSequence {
         // Golden runners (полозья)
         addPart(origin, Material.GOLD_BLOCK, -0.84f, 0.07f, 0.00f, 0.14f, 0.14f, 3.10f);
         addPart(origin, Material.GOLD_BLOCK,  0.84f, 0.07f, 0.00f, 0.14f, 0.14f, 3.10f);
-        // Curved front runner tips
         addPart(origin, Material.GOLD_BLOCK, -0.84f, 0.24f, 1.58f, 0.14f, 0.34f, 0.26f);
         addPart(origin, Material.GOLD_BLOCK,  0.84f, 0.24f, 1.58f, 0.14f, 0.34f, 0.26f);
+
         // Wooden struts
         addPart(origin, Material.DARK_OAK_PLANKS, -0.82f, 0.28f, -0.85f, 0.12f, 0.32f, 0.12f);
         addPart(origin, Material.DARK_OAK_PLANKS,  0.82f, 0.28f, -0.85f, 0.12f, 0.32f, 0.12f);
@@ -355,6 +510,13 @@ public final class SantaSleighSequence {
         // Glowing front lanterns
         addPart(origin, Material.LANTERN, -0.86f, 1.40f, 1.12f, 0.26f, 0.34f, 0.26f);
         addPart(origin, Material.LANTERN,  0.86f, 1.40f, 1.12f, 0.26f, 0.34f, 0.26f);
+
+        // Harness shafts & golden reins connecting the sleigh front to the two reindeer
+        addPart(origin, Material.DARK_OAK_PLANKS, -0.78f, 0.88f, 2.15f, 0.07f, 0.07f, 2.10f);
+        addPart(origin, Material.DARK_OAK_PLANKS,  0.78f, 0.88f, 2.15f, 0.07f, 0.07f, 2.10f);
+        addPart(origin, Material.GOLD_BLOCK,       0.00f, 0.88f, 2.35f, 1.66f, 0.07f, 0.08f);
+        addPart(origin, Material.GOLD_BLOCK,      -0.78f, 1.18f, 2.15f, 0.04f, 0.04f, 2.05f);
+        addPart(origin, Material.GOLD_BLOCK,       0.78f, 1.18f, 2.15f, 0.04f, 0.04f, 2.05f);
     }
 
     private void addPart(Location origin, Material mat, float cx, float cy, float cz, float sx, float sy, float sz) {
@@ -400,14 +562,14 @@ public final class SantaSleighSequence {
         }
     }
 
-    private Location resolveFocusLocation() {
-        if (dropPoint != null && dropPoint.getWorld() != null) {
-            return dropPoint.clone();
+    private void notifyStopPlayers(String message) {
+        List<Player> seen = new ArrayList<>();
+        for (DeliveryStop s : stops) {
+            if (s.player != null && s.player.isOnline() && !seen.contains(s.player)) {
+                seen.add(s.player);
+                s.player.sendMessage(message);
+            }
         }
-        if (player != null && player.isOnline()) {
-            return player.getLocation();
-        }
-        return null;
     }
 
     private Location findSafeLandingSpot(Location focus) {
@@ -432,9 +594,9 @@ public final class SantaSleighSequence {
         return new Location(w, fx + 0.5, Math.max(focus.getY(), topY + 1.0), fz + 0.5);
     }
 
-    private Location computeStandSpot(Location focus, Location sleighLoc) {
-        double dx = sleighLoc.getX() - focus.getX();
-        double dz = sleighLoc.getZ() - focus.getZ();
+    private Location computeStandSpot(Location focus, Location fromLoc) {
+        double dx = fromLoc.getX() - focus.getX();
+        double dz = fromLoc.getZ() - focus.getZ();
         double dist = Math.hypot(dx, dz);
         double ox = (dist > 0.1) ? (dx / dist) * 2.2 : 2.2;
         double oz = (dist > 0.1) ? (dz / dist) * 2.2 : 0.0;

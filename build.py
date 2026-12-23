@@ -233,6 +233,8 @@ public class Location implements Cloneable {
     public Vector getDirection() { return null; }
     public Location add(double x, double y, double z) { return this; }
     public Location add(Vector v) { return this; }
+    public double distance(Location o) { return 0; }
+    public double distanceSquared(Location o) { return 0; }
     @Override public Location clone() { return this; }
 }""",
     "org/bukkit/block/data/BlockData.java": "package org.bukkit.block.data; public interface BlockData {}",
@@ -286,6 +288,10 @@ public interface Entity {
     void setSilent(boolean flag);
     void setGravity(boolean gravity);
     boolean teleport(Location loc);
+    List<Entity> getPassengers();
+    boolean addPassenger(Entity passenger);
+    boolean eject();
+    boolean leaveVehicle();
     boolean isDead();
     boolean isValid();
     void remove();
@@ -367,6 +373,7 @@ public interface World {
     Environment getEnvironment();
     int getMinHeight();
     int getMaxHeight();
+    long getTime();
     boolean hasStorm();
     void setStorm(boolean hasStorm);
     void setWeatherDuration(int duration);

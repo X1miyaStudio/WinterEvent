@@ -28,15 +28,17 @@ public final class WinterTask implements Runnable {
     private final WinterPlugin plugin;
     private final WinterConfig config;
     private final BiomeManager biomeManager;
+    private final SantaManager santaManager;
     private int tickCounter = 0;
     private int weatherCycleTicks = 0;
     private boolean cycleStorming = false;
     private boolean cycleInitialized = false;
 
-    public WinterTask(WinterPlugin plugin, WinterConfig config, BiomeManager biomeManager) {
+    public WinterTask(WinterPlugin plugin, WinterConfig config, BiomeManager biomeManager, SantaManager santaManager) {
         this.plugin = plugin;
         this.config = config;
         this.biomeManager = biomeManager;
+        this.santaManager = santaManager;
     }
 
     @Override
@@ -50,6 +52,11 @@ public final class WinterTask implements Runnable {
                 plugin.applyWeatherNow();
             }
             biomeManager.saveBackupIfDirty();
+        }
+
+        // Process queued Santa sleigh deliveries every ~2s (4 * 10 ticks)
+        if (tickCounter % 4 == 0 && santaManager != null) {
+            santaManager.tickDeliveryQueue();
         }
 
         if (!config.isEnabled()) {
