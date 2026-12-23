@@ -49,6 +49,11 @@ public final class SantaManager {
 
     public static final String SANTA_TAG = "x1_winter_santa";
 
+    private static final String SANTA_TEX_VALUE =
+        "ewogICJ0aW1lc3RhbXAiIDogMTc5ODA0NTk2ODc2NCwKICAicHJvZmlsZUlkIiA6ICJjN2ZkZGI5YWFkZmQ0YmUzYjMyNmQ3MDBkZjI1MmU4OCIsCiAgInByb2ZpbGVOYW1lIiA6ICJTYW50YSIsCiAgInNpZ25hdHVyZVJlcXVpcmVkIiA6IHRydWUsCiAgInRleHR1cmVzIiA6IHsKICAgICJTS0lOIiA6IHsKICAgICAgInVybCIgOiAiaHR0cDovL3RleHR1cmVzLm1pbmVjcmFmdC5uZXQvdGV4dHVyZS8zZjg2NjgyMWJmYmY1MWMwNWZmNzk4YWYxMDk1NzVhZmZhMThjNzc5MTUxODEwYjUyZTk5YzU0N2MzMzc5ZWI3IgogICAgfQogIH0KfQ==";
+    private static final String SANTA_TEX_SIG =
+        "BGU/O64WH1t9+9sJmVC8Vp5aPRNenMzfT1/NDEFE8gPuHsJzWrzud9/26+2rLgWtFoQCLuVVTEoymk/k/fIArPV7isjK+dqxc+fdOFHK3H2xZUN/OvHHMbtoQDmaJFfslCFnU/4/wS/ZeDyMgx/TDnY2qlHsSdJSf/cJAJK675DzJeYmQYx5go65+0H8S4Sv7SiUJwwDqu7e2VfkhzsATc/AqEmZNSYrxLKpM9YxijumTwGmAog7Q7c9jgX9g1TJadNPG4n8zSqi8pGgorWegNfZg9SAM3kNCRzUZXIMrfo5YbHX2u/owT0NHvZGUzL5QTPXkN+LI9TVJr1F336XY+Ei7d0EPFIY+RXnlcBshMAOvJGKoAK02Tx9smE2gdiMxQ5ZjFLH9tTBz0g/VKqKx823Dr6aBy4SYVhITXQcqSD9EAEECPy1diL4B0fwwln0oGx2gjcQpx5AoxcDIJInwsj1cQ75uEB57Cv/74YCBGWl0wODU46f+eMwUrel2fOT2WcbERKLWuCd9M1hide77vBnyU7ejuGRSgUa64NZXNf0ERfcQH7/Yp7j1PqLmhJFuyWkHM3uv4NrTkYKnhnhCo51Mys2g02c01PUKD2NFJ1ml3EbQJJMmV+mKAx155pNRw9NlgyMJjrGFouIzFkhrgdb1lCECGYm2ZaI8hnTwsU=";
+
     private static final DateTimeFormatter TS_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
     private static final Set<String> RARE_MATERIALS = Set.of(
         "DIAMOND", "DIAMOND_BLOCK", "EMERALD", "EMERALD_BLOCK",
@@ -312,9 +317,19 @@ public final class SantaManager {
                 .POST(HttpRequest.BodyPublishers.ofString(reqBody, StandardCharsets.UTF_8))
                 .build();
 
-            HttpResponse<String> resp = httpClient.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
-            if (resp.statusCode() < 200 || resp.statusCode() >= 300) {
-                plugin.getLogger().warning("[WinterEvent] Santa AI HTTP " + resp.statusCode());
+            HttpResponse<String> resp = null;
+            for (int attempt = 0; attempt < 2; attempt++) {
+                resp = httpClient.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+                int sc = resp.statusCode();
+                if (sc != 503 && sc != 429) {
+                    break;
+                }
+                if (attempt == 0) {
+                    Thread.sleep(700L);
+                }
+            }
+            if (resp == null || resp.statusCode() < 200 || resp.statusCode() >= 300) {
+                plugin.getLogger().warning("[WinterEvent] Santa AI HTTP " + (resp == null ? -1 : resp.statusCode()));
                 return null;
             }
             String outerText = extractJsonString(resp.body(), "text");
@@ -473,6 +488,7 @@ public final class SantaManager {
         spawnLoc.setPitch(0.0f);
 
         LivingEntity santa = spawnMannequinIfSupported(w, spawnLoc);
+        boolean isMannequin = (santa != null);
         if (santa == null) {
             Entity ent = w.spawnEntity(spawnLoc, EntityType.ZOMBIE);
             if (!(ent instanceof Zombie zombie)) {
@@ -490,12 +506,15 @@ public final class SantaManager {
         santa.setSilent(true);
         santa.setRemoveWhenFarAway(true);
 
-        EntityEquipment eq = santa.getEquipment();
-        if (eq != null) {
-            eq.setHelmet(dyedLeather(Material.LEATHER_HELMET, Color.RED));
-            eq.setChestplate(dyedLeather(Material.LEATHER_CHESTPLATE, Color.RED));
-            eq.setLeggings(dyedLeather(Material.LEATHER_LEGGINGS, Color.RED));
-            eq.setBoots(dyedLeather(Material.LEATHER_BOOTS, Color.WHITE));
+        boolean hasSkin = isMannequin && applySantaMannequinStyle(santa);
+        if (!hasSkin) {
+            EntityEquipment eq = santa.getEquipment();
+            if (eq != null) {
+                eq.setHelmet(dyedLeather(Material.LEATHER_HELMET, Color.RED));
+                eq.setChestplate(dyedLeather(Material.LEATHER_CHESTPLATE, Color.RED));
+                eq.setLeggings(dyedLeather(Material.LEATHER_LEGGINGS, Color.RED));
+                eq.setBoots(dyedLeather(Material.LEATHER_BOOTS, Color.WHITE));
+            }
         }
 
         final LivingEntity santaRef = santa;
@@ -519,7 +538,6 @@ public final class SantaManager {
             EntityType mannequinType = EntityType.valueOf("MANNEQUIN");
             Entity ent = w.spawnEntity(loc, mannequinType);
             if (ent instanceof LivingEntity living) {
-                // Disable mannequin gravity/push if method exists
                 try {
                     living.getClass().getMethod("setImmovable", boolean.class).invoke(living, true);
                 } catch (Throwable ignored) {
@@ -533,6 +551,47 @@ public final class SantaManager {
             // Older server (pre-1.21.9 / pre-26.x) without MANNEQUIN entity type
         }
         return null;
+    }
+
+    private boolean applySantaMannequinStyle(LivingEntity mannequin) {
+        // Hide the default gray "NPC" subtitle below the nameplate
+        try {
+            mannequin.getClass().getMethod("setHideDescription", boolean.class).invoke(mannequin, true);
+        } catch (Throwable ignored) {
+        }
+        try {
+            // Paper 1.21.9+ / 26.x ResolvableProfile + ProfileProperty
+            Class<?> propClass = Class.forName("com.destroystokyo.paper.profile.ProfileProperty");
+            Object prop = propClass.getConstructor(String.class, String.class, String.class)
+                .newInstance("textures", SANTA_TEX_VALUE, SANTA_TEX_SIG);
+
+            Class<?> rpClass = Class.forName("io.papermc.paper.datacomponent.item.ResolvableProfile");
+            Object builder = rpClass.getMethod("resolvableProfile").invoke(null);
+            builder.getClass().getMethod("addProperty", propClass).invoke(builder, prop);
+            Object profile = builder.getClass().getMethod("build").invoke(builder);
+
+            mannequin.getClass().getMethod("setProfile", rpClass).invoke(mannequin, profile);
+            return true;
+        } catch (Throwable ignored) {
+        }
+        try {
+            // Fallback: Bukkit PlayerProfile
+            Object profile = plugin.getServer().getClass()
+                .getMethod("createProfile", UUID.class, String.class)
+                .invoke(plugin.getServer(), UUID.fromString("c7fddb9a-adfd-4be3-b326-d700df252e88"), "Santa");
+            Class<?> propClass = Class.forName("com.destroystokyo.paper.profile.ProfileProperty");
+            Object prop = propClass.getConstructor(String.class, String.class, String.class)
+                .newInstance("textures", SANTA_TEX_VALUE, SANTA_TEX_SIG);
+            profile.getClass().getMethod("setProperty", propClass).invoke(profile, prop);
+            for (var m : mannequin.getClass().getMethods()) {
+                if (m.getName().equals("setProfile") && m.getParameterCount() == 1) {
+                    m.invoke(mannequin, profile);
+                    return true;
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return false;
     }
 
     public List<String> readRecentWishes(int maxLines) {
