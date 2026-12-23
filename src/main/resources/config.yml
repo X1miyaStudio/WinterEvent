@@ -71,6 +71,7 @@ snowball-pvp: true
 slowness-ticks: 30
 slowness-amplifier: 0
 snowball-particles: true
+snowball-extinguish-fire: true
 
 # Santa Claus & wish letters (written books in chests/barrels or /wish <text>)
 santa:

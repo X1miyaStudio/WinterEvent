@@ -26,7 +26,7 @@ Turns the Overworld into real vanilla snowfall, blizzards, frost, snowdrifts, an
   - Santa sits inside the sleigh during flight, dismounts on landing, walks up to deliver the gift (into the player's container or inventory), walks back to the sleigh, and blasts off into the night sky.
   - Nearby wishes within `100` blocks are batched into **one Santa visit** — he walks between close players or hops the sleigh across the village.
   - Uses the signed `Santa` skin on Paper `1.21.9+ / 26.x` Mannequins (falls back cleanly on older `1.21` servers), persists `24h` cooldowns across restarts in `cooldowns.txt`, and optionally connects to **Gemini AI** (`santa.ai-enabled: true`) to read letters and pick balanced gifts under strict item blacklists and stack limits.
-- **Natural Snow Golems & snowball combat:** Spawns tagged Snow Golems (`x1_winter_golem`, removable via `/winter clean`) and adds configurable snowball damage, Slowness, and snowflake impact particles (never nerfs vanilla Blaze damage).
+- **Natural Snow Golems & snowball combat:** Spawns tagged Snow Golems (`x1_winter_golem`, removable via `/winter clean`) and adds configurable snowball damage, Slowness, fire extinguishing (puts out burning players/mobs and fire blocks with steam particles), and snowflake impact particles (never nerfs vanilla Blaze damage).
 - **Built-in `EN` + `RU` localization:** Switch all chat messages, Santa nameplates, and AI prompts via `language: en` or `language: ru` in `config.yml`.
 
 ## Screenshots

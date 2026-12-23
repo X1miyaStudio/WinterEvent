@@ -99,13 +99,24 @@ public class EntityDamageByEntityEvent {
     public void setDamage(double damage) {}
     public double getDamage() { return 0; }
 }""",
+    "org/bukkit/event/entity/ProjectileHitEvent.java": """package org.bukkit.event.entity;
+import org.bukkit.block.Block;
+import org.bukkit.block.BlockFace;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.Projectile;
+public class ProjectileHitEvent {
+    public Projectile getEntity() { return null; }
+    public Entity getHitEntity() { return null; }
+    public Block getHitBlock() { return null; }
+    public BlockFace getHitBlockFace() { return null; }
+}""",
     "org/bukkit/Color.java": """package org.bukkit;
 public final class Color {
     public static final Color RED = null;
     public static final Color WHITE = null;
 }""",
     "org/bukkit/Sound.java": """package org.bukkit;
-public enum Sound { BLOCK_NOTE_BLOCK_CHIME, ITEM_ELYTRA_FLYING }""",
+public enum Sound { BLOCK_NOTE_BLOCK_CHIME, ITEM_ELYTRA_FLYING, BLOCK_FIRE_EXTINGUISH }""",
     "org/bukkit/event/inventory/InventoryCloseEvent.java": """package org.bukkit.event.inventory;
 import org.bukkit.entity.HumanEntity;
 import org.bukkit.inventory.Inventory;
@@ -135,7 +146,8 @@ public enum Material {
     AIR, CAVE_AIR, VOID_AIR, SNOW, SNOW_BLOCK, POWDER_SNOW, WATER, LAVA, ICE, PACKED_ICE, BLUE_ICE,
     WRITTEN_BOOK, WRITABLE_BOOK, COOKIE, SNOWBALL, IRON_INGOT, FIREWORK_ROCKET, SWEET_BERRIES, DIAMOND,
     LEATHER_HELMET, LEATHER_CHESTPLATE, LEATHER_LEGGINGS, LEATHER_BOOTS,
-    GOLD_BLOCK, DARK_OAK_PLANKS, RED_CONCRETE, SPRUCE_PLANKS, LIME_WOOL, LIGHT_BLUE_WOOL, LANTERN;
+    GOLD_BLOCK, DARK_OAK_PLANKS, RED_CONCRETE, SPRUCE_PLANKS, LIME_WOOL, LIGHT_BLUE_WOOL, LANTERN,
+    FIRE, SOUL_FIRE;
     public boolean isOccluding() { return false; }
     public boolean isSolid() { return false; }
     public boolean isItem() { return true; }
@@ -263,8 +275,12 @@ public interface Snow extends BlockData {
     void setLayers(int layers);
     int getMaximumLayers();
 }""",
+    "org/bukkit/block/BlockFace.java": """package org.bukkit.block;
+public enum BlockFace { UP, DOWN, NORTH, SOUTH, EAST, WEST }""",
     "org/bukkit/block/Block.java": """package org.bukkit.block;
+import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.World;
 import org.bukkit.block.data.BlockData;
 public interface Block {
     Material getType();
@@ -273,6 +289,9 @@ public interface Block {
     BlockData getBlockData();
     void setBlockData(BlockData data, boolean applyPhysics);
     byte getLightFromBlocks();
+    Block getRelative(BlockFace face);
+    Location getLocation();
+    World getWorld();
 }""",
     "org/bukkit/Chunk.java": """package org.bukkit;
 public interface Chunk {
@@ -301,6 +320,8 @@ public interface Entity {
     void setInvulnerable(boolean flag);
     void setSilent(boolean flag);
     void setGravity(boolean gravity);
+    int getFireTicks();
+    void setFireTicks(int ticks);
     org.bukkit.util.Vector getVelocity();
     void setVelocity(org.bukkit.util.Vector velocity);
     boolean teleport(Location loc);

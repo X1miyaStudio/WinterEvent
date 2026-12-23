@@ -51,6 +51,7 @@ public final class WinterConfig {
     private volatile int slownessTicks = 30;
     private volatile int slownessAmplifier = 0;
     private volatile boolean snowballParticles = true;
+    private volatile boolean snowballExtinguishFire = true;
     private volatile boolean santaEnabled = true;
     private volatile List<String> letterTitles = List.of(
         "письмо деду", "деду морозу", "деду мор", "дед мороз", "письмо санте",
@@ -128,6 +129,7 @@ public final class WinterConfig {
         slownessTicks = Math.max(0, cfg.getInt("slowness-ticks", 30));
         slownessAmplifier = clamp(cfg.getInt("slowness-amplifier", 0), 0, 5);
         snowballParticles = cfg.getBoolean("snowball-particles", true);
+        snowballExtinguishFire = cfg.getBoolean("snowball-extinguish-fire", true);
 
         santaEnabled = cfg.getBoolean("santa.enabled", true);
         List<String> rawTitles = cfg.getStringList("santa.letter-titles");
@@ -221,6 +223,7 @@ public final class WinterConfig {
     public int getSlownessTicks() { return slownessTicks; }
     public int getSlownessAmplifier() { return slownessAmplifier; }
     public boolean isSnowballParticles() { return snowballParticles; }
+    public boolean isSnowballExtinguishFire() { return snowballExtinguishFire; }
     public boolean isSantaEnabled() { return santaEnabled; }
     public List<String> getLetterTitles() { return letterTitles; }
     public int getWishCooldownHours() { return wishCooldownHours; }
