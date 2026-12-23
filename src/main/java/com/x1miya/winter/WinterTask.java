@@ -55,7 +55,6 @@ public final class WinterTask implements Runnable {
         boolean doIce = config.isFreezeWater();
         boolean doGolems = config.isSpawnSnowmen() && (tickCounter % 24 == 0) && config.getMaxGolemsNearPlayer() > 0;
         int maxLight = config.getMaxBlockLight();
-        int maxLayers = config.getMaxSnowLayers();
         int checks = config.getSnowChecksPerPlayer();
         int radius = config.getSnowRadius();
 
@@ -64,6 +63,7 @@ public final class WinterTask implements Runnable {
             if (!config.isWorldAllowed(w)) {
                 continue;
             }
+            int maxLayers = plugin.getEffectiveMaxSnowLayers(w);
             Location pl = p.getLocation();
             int px = pl.getBlockX();
             int pz = pl.getBlockZ();

@@ -56,6 +56,7 @@ public final class WinterCommand implements CommandExecutor, TabCompleter {
                 plugin.getConfig().set("restore-mode", false);
                 plugin.saveConfig();
                 plugin.applyWeatherNow();
+                plugin.syncSnowHeightToWorlds(config.getMaxSnowLayers());
                 int converted = config.isConvertBiomes() ? biomeManager.convertLoadedWorlds() : 0;
                 sender.sendMessage("[WinterEvent] Winter ENABLED (" + converted
                     + " loaded chunks updated; relog or move chunks to refresh sky).");
@@ -66,6 +67,7 @@ public final class WinterCommand implements CommandExecutor, TabCompleter {
                 plugin.getConfig().set("enabled", false);
                 plugin.saveConfig();
                 plugin.clearWeatherNow();
+                plugin.syncSnowHeightToWorlds(1);
                 sender.sendMessage("[WinterEvent] Winter PAUSED and weather cleared.");
                 return true;
 
@@ -76,6 +78,7 @@ public final class WinterCommand implements CommandExecutor, TabCompleter {
                 plugin.getConfig().set("restore-mode", true);
                 plugin.saveConfig();
                 int restored = biomeManager.restoreLoadedWorlds();
+                plugin.syncSnowHeightToWorlds(1);
                 sender.sendMessage("[WinterEvent] Spring restore active (" + restored
                     + " loaded chunks restored, " + biomeManager.getBackedUpChunkCount()
                     + " remaining on future load).");
@@ -99,6 +102,7 @@ public final class WinterCommand implements CommandExecutor, TabCompleter {
                 plugin.reloadPluginConfig();
                 if (config.isEnabled()) {
                     plugin.applyWeatherNow();
+                    plugin.syncSnowHeightToWorlds(config.getMaxSnowLayers());
                 }
                 sender.sendMessage("[WinterEvent] Config reloaded (active=" + config.isEnabled() + ").");
                 return true;

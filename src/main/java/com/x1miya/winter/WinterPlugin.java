@@ -1,5 +1,9 @@
 package com.x1miya.winter;
 
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+
+import org.bukkit.NamespacedKey;
 import org.bukkit.World;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -38,6 +42,7 @@ public final class WinterPlugin extends JavaPlugin {
 
         if (winterConfig.isEnabled()) {
             applyWeatherNow();
+            syncSnowHeightToWorlds(winterConfig.getMaxSnowLayers());
             if (winterConfig.isConvertBiomes()) {
                 biomeManager.convertLoadedWorlds();
             }
@@ -83,6 +88,92 @@ public final class WinterPlugin extends JavaPlugin {
             if (winterConfig.isWorldAllowed(w)) {
                 w.setStorm(false);
             }
+        }
+    }
+
+    public int getEffectiveMaxSnowLayers(World world) {
+        Integer grVal = getSnowAccumulationHeight(world);
+        if (grVal != null && grVal >= 1 && grVal <= 8) {
+            if (grVal != winterConfig.getMaxSnowLayers()) {
+                winterConfig.setMaxSnowLayers(grVal);
+                getConfig().set("max-snow-layers", grVal);
+                saveConfig();
+            }
+            return grVal;
+        }
+        return winterConfig.getMaxSnowLayers();
+    }
+
+    public void syncSnowHeightToWorlds(int layers) {
+        int clamped = Math.max(1, Math.min(8, layers));
+        for (World w : getServer().getWorlds()) {
+            if (winterConfig.isWorldAllowed(w)) {
+                setSnowAccumulationHeight(w, clamped);
+            }
+        }
+    }
+
+    private static Object resolveSnowAccumulationRule() {
+        try {
+            Class<?> grClass = Class.forName("org.bukkit.GameRule");
+            try {
+                Field f = grClass.getField("SNOW_ACCUMULATION_HEIGHT");
+                Object val = f.get(null);
+                if (val != null) {
+                    return val;
+                }
+            } catch (NoSuchFieldException ignored) {
+            }
+            Method getByName = grClass.getMethod("getByName", String.class);
+            Object byName = getByName.invoke(null, "snow_accumulation_height");
+            if (byName != null) {
+                return byName;
+            }
+        } catch (Throwable ignored) {
+        }
+        try {
+            Class<?> regClass = Class.forName("org.bukkit.Registry");
+            Field f = regClass.getField("GAME_RULE");
+            Object reg = f.get(null);
+            if (reg != null) {
+                Method get = reg.getClass().getMethod("get", NamespacedKey.class);
+                Object rule = get.invoke(reg, NamespacedKey.minecraft("snow_accumulation_height"));
+                if (rule != null) {
+                    return rule;
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return null;
+    }
+
+    private static Integer getSnowAccumulationHeight(World world) {
+        try {
+            Object rule = resolveSnowAccumulationRule();
+            if (rule == null) {
+                return null;
+            }
+            Class<?> grClass = Class.forName("org.bukkit.GameRule");
+            Method m = world.getClass().getMethod("getGameRuleValue", grClass);
+            Object val = m.invoke(world, rule);
+            if (val instanceof Integer i) {
+                return i;
+            }
+        } catch (Throwable ignored) {
+        }
+        return null;
+    }
+
+    private static void setSnowAccumulationHeight(World world, int value) {
+        try {
+            Object rule = resolveSnowAccumulationRule();
+            if (rule == null) {
+                return;
+            }
+            Class<?> grClass = Class.forName("org.bukkit.GameRule");
+            Method m = world.getClass().getMethod("setGameRule", grClass, Object.class);
+            m.invoke(world, rule, Integer.valueOf(value));
+        } catch (Throwable ignored) {
         }
     }
 }

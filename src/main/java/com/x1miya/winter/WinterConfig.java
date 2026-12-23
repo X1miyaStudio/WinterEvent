@@ -105,6 +105,7 @@ public final class WinterConfig {
     public boolean isAccumulateSnow() { return accumulateSnow; }
     public boolean isFreezeWater() { return freezeWater; }
     public int getMaxSnowLayers() { return maxSnowLayers; }
+    public void setMaxSnowLayers(int maxSnowLayers) { this.maxSnowLayers = clamp(maxSnowLayers, 1, 8); }
     public int getMaxBlockLight() { return maxBlockLight; }
     public int getSnowChecksPerPlayer() { return snowChecksPerPlayer; }
     public int getSnowRadius() { return snowRadius; }

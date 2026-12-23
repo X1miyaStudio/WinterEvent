@@ -23,11 +23,12 @@ thaw-checks-per-player: 10
 eternal-storm: false
 
 # Extra snow layer accumulation and open-sky water freezing around players (during snowfall)
+# max-snow-layers syncs two-way with vanilla gamerule snow_accumulation_height
 accumulate-snow: true
 freeze-water: true
-max-snow-layers: 4
+max-snow-layers: 8
 max-block-light: 11
-snow-checks-per-player: 6
+snow-checks-per-player: 24
 snow-radius: 28
 
 # Natural Snow Golem spawning near players
