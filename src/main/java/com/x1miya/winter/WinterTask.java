@@ -200,14 +200,19 @@ public final class WinterTask implements Runnable {
                     continue;
                 }
                 Block top = w.getBlockAt(x, topY, z);
+                Block above = w.getBlockAt(x, topY + 1, z);
                 Material tm = top.getType();
-                if (tm != Material.SNOW && tm != Material.ICE) {
+                Material am = above.getType();
+
+                if (am != Material.SNOW && tm != Material.SNOW && tm != Material.ICE) {
                     continue;
                 }
                 if (isNaturallyColdBiome(w.getBiome(x, topY, z))) {
                     continue;
                 }
-                if (tm == Material.SNOW) {
+                if (am == Material.SNOW) {
+                    above.setType(Material.AIR, false);
+                } else if (tm == Material.SNOW) {
                     top.setType(Material.AIR, false);
                 } else {
                     // Always convert ice back to water so oceans/rivers never drain
