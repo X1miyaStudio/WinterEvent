@@ -160,6 +160,10 @@ public final class SantaManager {
         }
     }
 
+    public WinterConfig getConfig() {
+        return config;
+    }
+
     public boolean isOnCooldown(Player player) {
         if (config.isSantaBypassAdminCooldown()
             && (player.isOp() || player.hasPermission("winterevent.admin"))) {
@@ -274,13 +278,12 @@ public final class SantaManager {
                 continue;
             }
             if (isOnCooldown(player)) {
-                player.sendMessage("§c[Дед Мороз] §7Я уже получил твоё письмо сегодня! Загляни через §f"
-                    + getCooldownMinutesLeft(player) + " мин.");
+                player.sendMessage(WinterMessages.santaCooldownBox(config, getCooldownMinutesLeft(player)));
                 return false;
             }
             String wishText = extractBookText(stack);
             if (wishText.isBlank()) {
-                player.sendMessage("§c[Дед Мороз] §7В книге пусто — напиши своё желание!");
+                player.sendMessage(WinterMessages.santaEmptyBook(config));
                 return false;
             }
 
@@ -296,7 +299,7 @@ public final class SantaManager {
             final Inventory targetInv = inv;
             recordCooldown(player);
             appendWishLog(player.getName(), "container", wishText);
-            notifyAdmins("§c[Письмо Деду Морозу] §e" + player.getName() + "§7: §f" + wishText);
+            notifyAdmins(WinterMessages.adminLetterNotify(config, player.getName(), wishText));
 
             // Delay 1.5s so player hears & sees Santa pick up the letter after closing the barrel/chest
             plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
@@ -311,17 +314,16 @@ public final class SantaManager {
 
     public void processDirectWish(Player player, String wishText, String source) {
         if (!config.isSantaEnabled()) {
-            player.sendMessage("§c[Дед Мороз] §7Сейчас Дед Мороз отдыхает (функция выключена).");
+            player.sendMessage(WinterMessages.santaDisabled(config));
             return;
         }
         if (isOnCooldown(player)) {
-            player.sendMessage("§c[Дед Мороз] §7Ты уже писал письмо! Можно снова через §f"
-                + getCooldownMinutesLeft(player) + " мин.");
+            player.sendMessage(WinterMessages.santaCooldownCmd(config, getCooldownMinutesLeft(player)));
             return;
         }
         String clean = wishText == null ? "" : wishText.trim();
         if (clean.length() < 3) {
-            player.sendMessage("§c[Дед Мороз] §7Напиши пожелание длиннее, например: §f/wish хочу печенья и снежков");
+            player.sendMessage(WinterMessages.santaTooShort(config));
             return;
         }
         if (clean.length() > 500) {
@@ -329,18 +331,15 @@ public final class SantaManager {
         }
         recordCooldown(player);
         appendWishLog(player.getName(), source, clean);
-        notifyAdmins("§c[Письмо Деду Морозу] §e" + player.getName() + "§7: §f" + clean);
+        notifyAdmins(WinterMessages.adminLetterNotify(config, player.getName(), clean));
         player.sendMessage(buildPickupNotice(player.getWorld(), false));
         playMagicEffect(player.getLocation().add(0, 1.2, 0));
         fulfillWish(player, clean, null, null);
     }
 
     private String buildPickupNotice(World w, boolean fromBox) {
-        String verb = fromBox ? "Письмо забрал!" : "Письмо получил!";
-        if (config.isSantaNightOnly() && !isSantaNight(w)) {
-            return "§c[Дед Мороз] §f" + verb + " Прилечу на санях, когда опустится ночь...";
-        }
-        return "§c[Дед Мороз] §f" + verb + " Готовлю твой подарок — скоро прилечу на санях...";
+        boolean waitForNight = config.isSantaNightOnly() && !isSantaNight(w);
+        return WinterMessages.pickupNotice(config, fromBox, waitForNight);
     }
 
     private static boolean isSantaNight(World w) {
@@ -363,7 +362,7 @@ public final class SantaManager {
         if (!config.isSantaAiEnabled() || apiKey == null || apiKey.isBlank()) {
             enqueueDelivery(
                 player, containerInv, boxLoc, readyAtMs,
-                "Хо-хо-хо! Получил твоё письмо! Держи зимний подарок от меня.",
+                WinterMessages.fallbackNoAiReply(config),
                 rollFallbackGifts()
             );
             return;
@@ -375,7 +374,7 @@ public final class SantaManager {
                 if (decision == null) {
                     enqueueDelivery(
                         player, containerInv, boxLoc, readyAtMs,
-                        "Хо-хо-хо! Вьюга заглушила радио на Северном полюсе, так что держи мой фирменный подарок!",
+                        WinterMessages.fallbackAiErrorReply(config),
                         rollFallbackGifts()
                     );
                 } else {
@@ -492,19 +491,9 @@ public final class SantaManager {
             int maxItems = config.getSantaMaxGiftItems();
             int maxAmt = config.getSantaMaxItemAmount();
             int maxRare = config.getSantaMaxRareAmount();
-            String systemPrompt = "Ты — добрый и остроумный Дед Мороз на дружном Minecraft-сервере. "
-                + "Игрок " + playerName + " написал тебе письмо с пожеланием. "
-                + "Ответь СТРОГО валидным JSON без markdown-обёртки в формате: "
-                + "{\"reply\":\"короткий добрый ответ на русском (1-2 предложения)\","
-                + "\"items\":[{\"material\":\"MINECRAFT_MATERIAL_NAME\",\"amount\":число}]}. "
-                + "Правила баланса: максимум " + maxItems + " предметов, обычных до " + maxAmt + ", "
-                + "редких (DIAMOND, EMERALD, GOLD_INGOT, GOLDEN_APPLE) до " + maxRare + ". "
-                + "СТРОГО ЗАПРЕЩЕНЫ: BEDROCK, BARRIER, COMMAND_BLOCK, SPAWNER, ELYTRA, NETHERITE_*, "
-                + "TOTEM_OF_UNDYING, BEACON, NETHER_STAR, DRAGON_EGG, ENCHANTED_GOLDEN_APPLE, MACE, HEAVY_CORE. "
-                + "Если игрок просит читерскую имбу или грубит — мягко пошути в reply и подари COAL (1-4 шт.) и/или COOKIE (4 шт.). "
-                + "Используй только настоящие Bukkit Material имена в ВЕРХНЕМ_РЕГИСТРЕ (например: COOKIE, QUARTZ_BLOCK, SNOWBALL, FIREWORK_ROCKET, IRON_INGOT, SPRUCE_LOG).";
+            String systemPrompt = WinterMessages.aiSystemPrompt(config, playerName, maxItems, maxAmt, maxRare);
 
-            String userPrompt = "Письмо игрока: " + wishText;
+            String userPrompt = (config.isRussian() ? "Письмо игрока: " : "Player letter: ") + wishText;
             String reqBody = "{\"contents\":[{\"role\":\"user\",\"parts\":[{\"text\":"
                 + jsonQuote(systemPrompt + "\n\n" + userPrompt) + "}]}],"
                 + "\"generationConfig\":{\"temperature\":0.7,\"maxOutputTokens\":300,"
@@ -552,7 +541,7 @@ public final class SantaManager {
             }
             String reply = extractJsonString(cleaned, "reply");
             if (reply == null || reply.isBlank()) {
-                reply = "Хо-хо-хо! Получил твоё письмо, держи подарок!";
+                reply = WinterMessages.fallbackEmptyReply(config);
             }
             List<ItemStack> items = parseAndSanitizeItems(cleaned, maxItems, maxAmt, maxRare);
             if (items.isEmpty()) {
@@ -651,14 +640,14 @@ public final class SantaManager {
             }
         }
         if (player.isOnline()) {
-            player.sendMessage("§c[Дед Мороз] §f" + reply);
+            player.sendMessage(WinterMessages.santaPrefix(config) + reply);
             if (putInBox) {
-                player.sendMessage("§7(Подарок уже ждёт внутри твоего сундука/бочки!)");
+                player.sendMessage(WinterMessages.giftInBoxHint(config));
             }
         }
         String giftSummary = formatGiftSummary(gifts);
         appendWishLog("SANTA -> " + player.getName(), "gift", reply + " | " + giftSummary);
-        notifyAdmins("§c[Ответ Деда Мороза -> §e" + player.getName() + "§c] §f" + reply + " §7[" + giftSummary + "]");
+        notifyAdmins(WinterMessages.adminGiftNotify(config, player.getName(), reply, giftSummary));
     }
 
     private static String formatGiftSummary(List<ItemStack> gifts) {
@@ -716,7 +705,7 @@ public final class SantaManager {
                     target,
                     null,
                     null,
-                    "Хо-хо-хо, §e" + target.getName() + "§f! Я прилетел с зимним подарком!",
+                    WinterMessages.manualVisitReply(config, target.getName()),
                     rollFallbackGifts()
                 )
             )
@@ -755,7 +744,7 @@ public final class SantaManager {
         }
 
         santa.addScoreboardTag(SANTA_TAG);
-        santa.setCustomName("§cДед Мороз");
+        santa.setCustomName(WinterMessages.santaName(config));
         santa.setCustomNameVisible(true);
         santa.setAI(false);
         santa.setGravity(false);

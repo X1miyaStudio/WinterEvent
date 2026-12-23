@@ -8,9 +8,11 @@ import org.bukkit.inventory.ItemStack;
 
 public final class WishCommand implements CommandExecutor {
 
+    private final WinterConfig config;
     private final SantaManager santaManager;
 
-    public WishCommand(SantaManager santaManager) {
+    public WishCommand(WinterConfig config, SantaManager santaManager) {
+        this.config = config;
         this.santaManager = santaManager;
     }
 
@@ -25,13 +27,13 @@ public final class WishCommand implements CommandExecutor {
             if (santaManager.isSantaBook(hand, null)) {
                 String text = santaManager.extractBookText(hand);
                 if (text.isBlank()) {
-                    player.sendMessage("§c[Дед Мороз] §7В книге пусто — напиши своё желание!");
+                    player.sendMessage(WinterMessages.santaEmptyBook(config));
                     return true;
                 }
                 santaManager.processDirectWish(player, text, "book");
                 return true;
             }
-            player.sendMessage("§c[Дед Мороз] §7Напиши пожелание: §f/wish <текст> §7или положи книгу §f«Письмо Деду Морозу» §7в бочку/сундук!");
+            player.sendMessage(WinterMessages.wishUsage(config));
             return true;
         }
         String text = String.join(" ", args);

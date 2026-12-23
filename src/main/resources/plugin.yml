@@ -3,7 +3,7 @@ version: 1.0.0
 main: com.x1miya.winter.WinterPlugin
 api-version: '1.21'
 author: X1miyaStudio
-description: Reversible server-wide winter snowfall, ice freezing, snow accumulation, natural snow golems, and snowball combat for Paper/Spigot 1.21+
+description: Reversible server-wide winter event with vanilla snowfall, blizzards, frost mechanics, snowdrifts, snowball combat, and animated 3D Santa sleigh deliveries for Paper/Spigot 1.21+
 commands:
   winter:
     description: Manage WinterEvent

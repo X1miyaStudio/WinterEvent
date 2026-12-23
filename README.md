@@ -1,62 +1,70 @@
 # WinterEvent
 
-Server-side winter event plugin for **Paper / Spigot / Purpur** (`1.21+`) by **X1miyaStudio**.
+<p align="left">
+  <img src="https://img.shields.io/badge/Language-English-00FF88?style=flat-square" alt="English" />
+  <a href="README_RU.md">
+    <img src="https://img.shields.io/badge/%D0%AF%D0%B7%D1%8B%D0%BA-%D0%A0%D1%83%D1%81%D1%81%D0%BA%D0%B8%D0%B9-0D1117?style=flat-square&logo=googletranslate&logoColor=white" alt="Русская версия" />
+  </a>
+</p>
 
-Turns the Overworld into real vanilla snowfall without client mods or resource packs. Both Java and Bedrock (Geyser/Floodgate) clients render native falling snow instead of rain.
+![WinterEvent Cover](media/cover_en.png)
 
-## What It Does
+Server-side winter event plugin for **Paper / Spigot / Purpur (`1.21+`)** by **X1miyaStudio**.
 
-- **True vanilla snowfall:** Converts loaded Overworld surface biomes (`Y=48..256`) to `snowy_taiga` (configurable), leaving caves untouched.
-- **Reversible biome backup:** Saves all 16 surface biome columns (`4x4` grid) per chunk to `plugins/WinterEvent/biomes_backup.txt` using atomic file writes. Run `/winter restore` when the event ends to bring original biomes back as chunks load.
-- **Gradual spring thaw:** While `restore-mode` is active, `spring-thaw: true` slowly removes snow layers and converts surface `ICE` back into `WATER` (never `AIR`, leaving `PACKED_ICE` and `BLUE_ICE` untouched) around players in non-snowy biomes.
-- **Periodic snowfall (optional eternal storm):** Uses natural weather cycles by default (`eternal-storm: false`), or enable `eternal-storm: true` to lock snowfall continuously.
-- **Snow accumulation & water freezing:** During snowfall, piles snow layers up to `max-snow-layers` (default `4`, checking both `topY` and `topY+1`) and freezes open-sky water source blocks around players. Respects `max-block-light` so lit bases, torches, and lanterns stay clear.
-- **Natural Snow Golems:** Spawns tagged Snow Golems (`x1_winter_golem`) around players with a per-area cap. Clean them up anytime with `/winter clean`.
-- **Snowball combat:** Configurable snowball damage for players and golems (never nerfs vanilla Blaze damage), optional PvP toggle, Slowness effect, and snowflake hit particles.
+Turns the Overworld into real vanilla snowfall, blizzards, frost, snowdrifts, and animated 3D Santa sleigh deliveries without client mods or resource packs. Works identically on Java Edition and Bedrock Edition (via Geyser / Floodgate).
+
+## Features
+
+- **Reversible vanilla snowfall:** Converts loaded Overworld surface biomes (`Y=48..256`) to `snowy_taiga` (configurable), leaving caves untouched. All 16 surface columns (`4x4`) per chunk are saved atomically to `plugins/WinterEvent/biomes_backup.txt` and restored with `/winter restore`.
+- **Automatic weather cycle & Blizzards:** Alternates calm snowfalls (`8 min`) and clear winter skies (`16 min`) by default, with a configurable `30%` chance for an intense **Blizzard** (dense sweeping `SNOWFLAKE` + `WHITE_SMOKE` gale, howling wind sound, mild slowness and wind push outdoors, 2x snowdrifts & frost buildup; full leather armor protects you). Can also be triggered manually via `/winter blizzard`.
+- **Multi-layer snowdrifts & water freezing:** Piles snow up to `max-snow-layers` with two-way sync to the vanilla `snow_accumulation_height` gamerule and freezes open-sky water sources while respecting `max-block-light` so lit bases stay clear.
+- **Spring thaw & instant local clear:** `/winter restore` gradually melts snow layers and turns surface `ICE` back into `WATER` (never `AIR`, leaving `PACKED_ICE` and `BLUE_ICE` intact) and resets `snowy=true` grass/podzol/mycelium states. Use `/winter thaw [radius]` to clear snow and ice around you instantly.
+- **Frost vignette & cold breath:** Players standing outdoors during snowfall gradually gain vanilla frost vignette (`setFreezeTicks`), warming up indoors, near torches/campfires/lanterns, or in leather armor. Includes subtle 3-puff directional `WHITE_SMOKE` cold breath outdoors.
+- **3D Santa Claus sleigh & wish letters:**
+  - Players send wishes via `/wish <message>` or by placing a book (`WRITABLE_BOOK` / `WRITTEN_BOOK`) titled with a Santa keyword into **any chest, double chest, barrel, or shulker box** and closing it.
+  - Santa picks up the letter, waits until **night** (`night-only: true`) with a suspenseful random delay (`45–120s`), and flies down in a **28-part `BlockDisplay` 3D sleigh pulled by 2 flying reindeer with reins** (zero blocks modified or broken).
+  - Santa sits inside the sleigh during flight, dismounts on landing, walks up to deliver the gift (into the player's container or inventory), walks back to the sleigh, and blasts off into the night sky.
+  - Nearby wishes within `100` blocks are batched into **one Santa visit** — he walks between close players or hops the sleigh across the village.
+  - Uses the signed `Santa` skin on Paper `1.21.9+ / 26.x` Mannequins (falls back cleanly on older `1.21` servers), persists `24h` cooldowns across restarts in `cooldowns.txt`, and optionally connects to **Gemini AI** (`santa.ai-enabled: true`) to read letters and pick balanced gifts under strict item blacklists and stack limits.
+- **Natural Snow Golems & snowball combat:** Spawns tagged Snow Golems (`x1_winter_golem`, removable via `/winter clean`) and adds configurable snowball damage, Slowness, and snowflake impact particles (never nerfs vanilla Blaze damage).
+- **Built-in `EN` + `RU` localization:** Switch all chat messages, Santa nameplates, and AI prompts via `language: en` or `language: ru` in `config.yml`.
+
+## Screenshots
+
+| 3D Sleigh Flight | Santa Gift Delivery |
+|---|---|
+| ![Sleigh Flight](media/gallery/01_sleigh_flight.jpg) | ![Santa Delivery](media/gallery/02_santa_delivery.jpg) |
+
+| Snowdrifts & Snow Golem | Spring Thaw |
+|---|---|
+| ![Snowdrifts](media/gallery/04_snowdrifts_golem.jpg) | ![Spring Thaw](media/gallery/05_spring_thaw.jpg) |
 
 ## Commands
 
-Requires OP or `winterevent.admin`:
+Admin commands require OP or `winterevent.admin`:
 
 - `/winter on` — enable winter, start snowfall, and convert loaded chunks.
 - `/winter off` — pause winter and clear weather without restoring biomes.
-- `/winter restore` — stop winter and restore backed-up biomes on loaded and future chunks.
-- `/winter clean` — remove all plugin-spawned Snow Golems.
+- `/winter restore` — stop winter, restore original biomes, and activate gradual spring thaw.
+- `/winter thaw [1-64]` — immediately remove snow layers, reset `snowy` grass, and thaw surface ice to water around you.
+- `/winter blizzard [on|off|minutes]` — start or stop a Blizzard manually.
+- `/winter santa [player]` — trigger an immediate 3D sleigh visit for a player.
+- `/winter wishes` — view recent letters and Santa's logged replies/gifts.
+- `/winter clean` — remove all plugin-spawned Snow Golems and Santa entities.
 - `/winter reload` — reload `plugins/WinterEvent/config.yml`.
-- `/winter status` — print active flags and backed-up chunk count.
+- `/winter status` — display active settings and backed-up chunk count.
 
-> Already-loaded chunks around players require a quick relog or chunk reload for clients to update sky precipitation visuals.
+Player command:
 
-## Configuration (`plugins/WinterEvent/config.yml`)
+- `/wish <message>` — send a wish letter to Santa (or run `/wish` while holding a Santa book).
 
-```yaml
-enabled: true
-worlds: []
+> Already-loaded chunks around players require a quick relog or chunk reload after `/winter on` for clients to refresh sky precipitation visuals.
 
-convert-biomes: true
-winter-biome: snowy_taiga
-restore-mode: false
+## Installation
 
-eternal-storm: false
-
-accumulate-snow: true
-freeze-water: true
-max-snow-layers: 4
-max-block-light: 11
-snow-checks-per-player: 6
-snow-radius: 28
-
-spawn-snowmen: true
-max-golems-near-player: 3
-
-snowball-combat-always: false
-player-snowball-damage: 2.0
-golem-snowball-damage: 1.0
-snowball-pvp: true
-slowness-ticks: 30
-slowness-amplifier: 0
-snowball-particles: true
-```
+1. Drop `WinterEvent-v1.0.0.jar` into your server's `plugins/` folder and restart.
+2. Edit `plugins/WinterEvent/config.yml` (`language: en` or `ru`, blizzard settings, Santa cooldowns, optional Gemini API key) and run `/winter reload`.
+3. If you use `CommandWhitelist`, add `wish` to your default player group.
 
 ## Build from Source
 
@@ -68,6 +76,6 @@ python build.py
 
 Outputs `RELEASES/WinterEvent-v1.0.0.jar`.
 
----
+## License
 
-X1miyaStudio · All Rights Reserved
+Copyright (c) 2026 X1miyaStudio — All Rights Reserved. See [LICENSE](LICENSE) for details.

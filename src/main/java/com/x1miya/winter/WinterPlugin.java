@@ -39,7 +39,7 @@ public final class WinterPlugin extends JavaPlugin {
 
         PluginCommand wishCmd = getCommand("wish");
         if (wishCmd != null) {
-            wishCmd.setExecutor(new WishCommand(santaManager));
+            wishCmd.setExecutor(new WishCommand(winterConfig, santaManager));
         }
 
         loopTask = getServer().getScheduler().runTaskTimer(

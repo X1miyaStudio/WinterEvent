@@ -54,8 +54,9 @@ public final class WinterTask implements Runnable {
             if (config.isWorldAllowed(w)) {
                 w.setStorm(true);
                 w.setWeatherDuration(blizzardRemainingTicks + 400);
+                String msg = WinterMessages.blizzardStart(config);
                 for (Player p : w.getPlayers()) {
-                    p.sendMessage("§b[Зима] §fПоднимается сильная метель! Ищите укрытие или разведите костёр.");
+                    p.sendMessage(msg);
                 }
             }
         }
@@ -68,10 +69,11 @@ public final class WinterTask implements Runnable {
         blizzardActive = false;
         blizzardRemainingTicks = 0;
         if (announce) {
+            String msg = WinterMessages.blizzardEnd(config);
             for (World w : plugin.getServer().getWorlds()) {
                 if (config.isWorldAllowed(w)) {
                     for (Player p : w.getPlayers()) {
-                        p.sendMessage("§b[Зима] §7Буря утихает...");
+                        p.sendMessage(msg);
                     }
                 }
             }

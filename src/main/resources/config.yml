@@ -4,6 +4,9 @@
 # Master toggle for the winter event
 enabled: true
 
+# Plugin chat & Santa language: "en" (English) or "ru" (Russian)
+language: en
+
 # Restrict to specific world names (leave empty to affect all Overworld dimensions)
 worlds: []
 

@@ -141,7 +141,7 @@ public final class SantaSleighSequence {
             mountSantaInSleigh(flightStart);
         }
 
-        notifyStopPlayers("§c[Дед Мороз] §7*В небе слышен звон колокольчиков...*");
+        notifyStopPlayers(WinterMessages.sleighBells(santaManager.getConfig()));
         world.playSound(landLoc, Sound.BLOCK_NOTE_BLOCK_CHIME, 1.2f, 1.15f);
 
         this.animTask = plugin.getServer().getScheduler().runTaskTimer(plugin, this::tick, 1L, 1L);
@@ -306,7 +306,7 @@ public final class SantaSleighSequence {
                 }
             }
             // All stops delivered — say goodbye and take off!
-            notifyStopPlayers("§c[Дед Мороз] §fДо новых встреч! С наступающим!");
+            notifyStopPlayers(WinterMessages.santaGoodbye(santaManager.getConfig()));
             world.playSound(landLoc, Sound.BLOCK_NOTE_BLOCK_CHIME, 1.2f, 1.35f);
             double yawRad = Math.toRadians(flightYaw);
             double dirX = -Math.sin(yawRad);

@@ -12,6 +12,7 @@ import org.bukkit.configuration.file.FileConfiguration;
 public final class WinterConfig {
 
     private volatile boolean enabled = true;
+    private volatile String language = "en";
     private volatile Set<String> allowedWorlds = Collections.emptySet();
     private volatile boolean convertBiomes = true;
     private volatile String winterBiomeKey = "snowy_taiga";
@@ -71,6 +72,8 @@ public final class WinterConfig {
 
     public void load(FileConfiguration cfg) {
         enabled = cfg.getBoolean("enabled", true);
+        String rawLang = cfg.getString("language", "en");
+        language = (rawLang != null && rawLang.trim().toLowerCase(Locale.ROOT).startsWith("ru")) ? "ru" : "en";
 
         List<String> rawWorlds = cfg.getStringList("worlds");
         if (rawWorlds == null || rawWorlds.isEmpty()) {
@@ -173,6 +176,8 @@ public final class WinterConfig {
 
     public boolean isEnabled() { return enabled; }
     public void setEnabled(boolean enabled) { this.enabled = enabled; }
+    public String getLanguage() { return language; }
+    public boolean isRussian() { return "ru".equals(language); }
 
     public boolean isConvertBiomes() { return convertBiomes; }
     public String getWinterBiomeKey() { return winterBiomeKey; }
