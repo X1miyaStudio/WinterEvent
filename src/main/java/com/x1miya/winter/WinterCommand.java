@@ -20,17 +20,19 @@ import org.bukkit.entity.Player;
 public final class WinterCommand implements CommandExecutor, TabCompleter {
 
     private static final List<String> SUBCOMMANDS = Arrays.asList(
-        "on", "off", "restore", "thaw", "clean", "reload", "status"
+        "on", "off", "restore", "thaw", "santa", "wishes", "clean", "reload", "status"
     );
 
     private final WinterPlugin plugin;
     private final WinterConfig config;
     private final BiomeManager biomeManager;
+    private final SantaManager santaManager;
 
-    public WinterCommand(WinterPlugin plugin, WinterConfig config, BiomeManager biomeManager) {
+    public WinterCommand(WinterPlugin plugin, WinterConfig config, BiomeManager biomeManager, SantaManager santaManager) {
         this.plugin = plugin;
         this.config = config;
         this.biomeManager = biomeManager;
+        this.santaManager = santaManager;
     }
 
     @Override
@@ -90,18 +92,52 @@ public final class WinterCommand implements CommandExecutor, TabCompleter {
                     + " remaining on future load).");
                 return true;
 
+            case "santa":
+                Player target;
+                if (args.length >= 2) {
+                    target = plugin.getServer().getPlayerExact(args[1]);
+                    if (target == null) {
+                        sender.sendMessage("[WinterEvent] Player not found: " + args[1]);
+                        return true;
+                    }
+                } else if (sender instanceof Player p) {
+                    target = p;
+                } else {
+                    sender.sendMessage("[WinterEvent] Usage: /winter santa <player>");
+                    return true;
+                }
+                if (santaManager.spawnSantaVisit(target)) {
+                    sender.sendMessage("[WinterEvent] Santa visited " + target.getName() + ".");
+                } else {
+                    sender.sendMessage("[WinterEvent] Could not spawn Santa for " + target.getName() + ".");
+                }
+                return true;
+
+            case "wishes":
+                List<String> wishes = santaManager.readRecentWishes(15);
+                if (wishes.isEmpty()) {
+                    sender.sendMessage("[WinterEvent] No letters to Santa yet.");
+                } else {
+                    sender.sendMessage("[WinterEvent] Recent letters to Santa (" + wishes.size() + "):");
+                    for (String line : wishes) {
+                        sender.sendMessage(" §7- §f" + line);
+                    }
+                }
+                return true;
+
             case "clean":
                 int removed = 0;
                 for (World w : plugin.getServer().getWorlds()) {
                     List<Entity> copy = new ArrayList<>(w.getEntities());
                     for (Entity e : copy) {
-                        if (e.getScoreboardTags().contains(WinterTask.GOLEM_TAG)) {
+                        if (e.getScoreboardTags().contains(WinterTask.GOLEM_TAG)
+                            || e.getScoreboardTags().contains(SantaManager.SANTA_TAG)) {
                             e.remove();
                             removed++;
                         }
                     }
                 }
-                sender.sendMessage("[WinterEvent] Removed " + removed + " winter snowmen.");
+                sender.sendMessage("[WinterEvent] Removed " + removed + " winter snowmen/Santa entities.");
                 return true;
 
             case "thaw":
@@ -133,7 +169,7 @@ public final class WinterCommand implements CommandExecutor, TabCompleter {
                 return true;
 
             default:
-                sender.sendMessage("Usage: /winter <on|off|restore|thaw|clean|reload|status>");
+                sender.sendMessage("Usage: /winter <on|off|restore|thaw|santa|wishes|clean|reload|status>");
                 return true;
         }
     }

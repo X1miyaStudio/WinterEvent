@@ -10,6 +10,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.weather.WeatherChangeEvent;
 import org.bukkit.event.world.ChunkLoadEvent;
 import org.bukkit.potion.PotionEffect;
@@ -19,10 +20,21 @@ public final class WinterListener implements Listener {
 
     private final WinterConfig config;
     private final BiomeManager biomeManager;
+    private final SantaManager santaManager;
 
-    public WinterListener(WinterConfig config, BiomeManager biomeManager) {
+    public WinterListener(WinterConfig config, BiomeManager biomeManager, SantaManager santaManager) {
         this.config = config;
         this.biomeManager = biomeManager;
+        this.santaManager = santaManager;
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onInventoryClose(InventoryCloseEvent event) {
+        if (!(event.getPlayer() instanceof Player player)) {
+            return;
+        }
+        String title = event.getView() == null ? null : event.getView().getTitle();
+        santaManager.processContainerLetter(player, event.getInventory(), title);
     }
 
     @EventHandler(priority = EventPriority.MONITOR)

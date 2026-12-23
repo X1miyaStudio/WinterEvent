@@ -7,8 +7,11 @@ description: Reversible server-wide winter snowfall, ice freezing, snow accumula
 commands:
   winter:
     description: Manage WinterEvent
-    usage: /winter <on|off|restore|clean|reload|status>
+    usage: /winter <on|off|restore|thaw|santa|wishes|clean|reload|status>
     permission: winterevent.admin
+  wish:
+    description: Send a letter/wish to Santa Claus
+    usage: /wish [message]
 permissions:
   winterevent.admin:
     description: Allows toggling and configuring WinterEvent

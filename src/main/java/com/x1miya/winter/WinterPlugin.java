@@ -13,6 +13,7 @@ public final class WinterPlugin extends JavaPlugin {
 
     private WinterConfig winterConfig;
     private BiomeManager biomeManager;
+    private SantaManager santaManager;
     private BukkitTask loopTask;
 
     @Override
@@ -23,14 +24,20 @@ public final class WinterPlugin extends JavaPlugin {
 
         biomeManager = new BiomeManager(this, winterConfig);
         biomeManager.loadBackup();
+        santaManager = new SantaManager(this, winterConfig);
 
-        getServer().getPluginManager().registerEvents(new WinterListener(winterConfig, biomeManager), this);
+        getServer().getPluginManager().registerEvents(new WinterListener(winterConfig, biomeManager, santaManager), this);
 
         PluginCommand cmd = getCommand("winter");
         if (cmd != null) {
-            WinterCommand executor = new WinterCommand(this, winterConfig, biomeManager);
+            WinterCommand executor = new WinterCommand(this, winterConfig, biomeManager, santaManager);
             cmd.setExecutor(executor);
             cmd.setTabCompleter(executor);
+        }
+
+        PluginCommand wishCmd = getCommand("wish");
+        if (wishCmd != null) {
+            wishCmd.setExecutor(new WishCommand(santaManager));
         }
 
         loopTask = getServer().getScheduler().runTaskTimer(

@@ -42,6 +42,20 @@ public final class WinterConfig {
     private volatile int slownessTicks = 30;
     private volatile int slownessAmplifier = 0;
     private volatile boolean snowballParticles = true;
+    private volatile boolean santaEnabled = true;
+    private volatile List<String> letterTitles = List.of(
+        "письмо деду морозу", "деду морозу", "почта деда мороза",
+        "лист діду морозу", "діду морозу", "letter to santa", "santa"
+    );
+    private volatile int wishCooldownHours = 24;
+    private volatile boolean santaBypassAdminCooldown = true;
+    private volatile boolean santaAiEnabled = false;
+    private volatile String geminiApiKey = "";
+    private volatile String geminiModel = "gemini-2.5-flash";
+    private volatile int santaMaxGiftItems = 3;
+    private volatile int santaMaxItemAmount = 32;
+    private volatile int santaMaxRareAmount = 4;
+    private volatile Set<String> santaBlacklist = Collections.emptySet();
 
     public void load(FileConfiguration cfg) {
         enabled = cfg.getBoolean("enabled", true);
@@ -91,6 +105,34 @@ public final class WinterConfig {
         slownessTicks = Math.max(0, cfg.getInt("slowness-ticks", 30));
         slownessAmplifier = clamp(cfg.getInt("slowness-amplifier", 0), 0, 5);
         snowballParticles = cfg.getBoolean("snowball-particles", true);
+
+        santaEnabled = cfg.getBoolean("santa.enabled", true);
+        List<String> rawTitles = cfg.getStringList("santa.letter-titles");
+        if (rawTitles != null && !rawTitles.isEmpty()) {
+            letterTitles = List.copyOf(rawTitles);
+        }
+        wishCooldownHours = clamp(cfg.getInt("santa.wish-cooldown-hours", 24), 0, 720);
+        santaBypassAdminCooldown = cfg.getBoolean("santa.bypass-admin-cooldown", true);
+        santaAiEnabled = cfg.getBoolean("santa.ai-enabled", false);
+        String rawKey = cfg.getString("santa.gemini-api-key", "");
+        geminiApiKey = rawKey == null ? "" : rawKey.trim();
+        String rawModel = cfg.getString("santa.gemini-model", "gemini-2.5-flash");
+        geminiModel = (rawModel == null || rawModel.isBlank()) ? "gemini-2.5-flash" : rawModel.trim();
+        santaMaxGiftItems = clamp(cfg.getInt("santa.max-gift-items", 3), 1, 9);
+        santaMaxItemAmount = clamp(cfg.getInt("santa.max-item-amount", 32), 1, 64);
+        santaMaxRareAmount = clamp(cfg.getInt("santa.max-rare-amount", 4), 1, 16);
+        List<String> rawBl = cfg.getStringList("santa.blacklist");
+        if (rawBl == null || rawBl.isEmpty()) {
+            santaBlacklist = Collections.emptySet();
+        } else {
+            Set<String> set = new HashSet<>();
+            for (String s : rawBl) {
+                if (s != null && !s.isBlank()) {
+                    set.add(s.trim().toUpperCase(Locale.ROOT));
+                }
+            }
+            santaBlacklist = Collections.unmodifiableSet(set);
+        }
     }
 
     public boolean isWorldAllowed(World world) {
@@ -142,4 +184,15 @@ public final class WinterConfig {
     public int getSlownessTicks() { return slownessTicks; }
     public int getSlownessAmplifier() { return slownessAmplifier; }
     public boolean isSnowballParticles() { return snowballParticles; }
+    public boolean isSantaEnabled() { return santaEnabled; }
+    public List<String> getLetterTitles() { return letterTitles; }
+    public int getWishCooldownHours() { return wishCooldownHours; }
+    public boolean isSantaBypassAdminCooldown() { return santaBypassAdminCooldown; }
+    public boolean isSantaAiEnabled() { return santaAiEnabled; }
+    public String getGeminiApiKey() { return geminiApiKey; }
+    public String getGeminiModel() { return geminiModel; }
+    public int getSantaMaxGiftItems() { return santaMaxGiftItems; }
+    public int getSantaMaxItemAmount() { return santaMaxItemAmount; }
+    public int getSantaMaxRareAmount() { return santaMaxRareAmount; }
+    public Set<String> getSantaBlacklist() { return santaBlacklist; }
 }

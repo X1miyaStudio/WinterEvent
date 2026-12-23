@@ -99,11 +99,32 @@ public class EntityDamageByEntityEvent {
     public void setDamage(double damage) {}
     public double getDamage() { return 0; }
 }""",
+    "org/bukkit/Color.java": """package org.bukkit;
+public final class Color {
+    public static final Color RED = null;
+    public static final Color WHITE = null;
+}""",
+    "org/bukkit/Sound.java": """package org.bukkit;
+public enum Sound { BLOCK_NOTE_BLOCK_CHIME }""",
+    "org/bukkit/event/inventory/InventoryCloseEvent.java": """package org.bukkit.event.inventory;
+import org.bukkit.entity.HumanEntity;
+import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.InventoryView;
+public class InventoryCloseEvent {
+    public HumanEntity getPlayer() { return null; }
+    public Inventory getInventory() { return null; }
+    public InventoryView getView() { return null; }
+}""",
     "org/bukkit/Material.java": """package org.bukkit;
 public enum Material {
-    AIR, CAVE_AIR, VOID_AIR, SNOW, SNOW_BLOCK, POWDER_SNOW, WATER, LAVA, ICE, PACKED_ICE, BLUE_ICE;
+    AIR, CAVE_AIR, VOID_AIR, SNOW, SNOW_BLOCK, POWDER_SNOW, WATER, LAVA, ICE, PACKED_ICE, BLUE_ICE,
+    WRITTEN_BOOK, WRITABLE_BOOK, COOKIE, SNOWBALL, IRON_INGOT, FIREWORK_ROCKET, SWEET_BERRIES, DIAMOND,
+    LEATHER_HELMET, LEATHER_CHESTPLATE, LEATHER_LEGGINGS, LEATHER_BOOTS;
     public boolean isOccluding() { return false; }
     public boolean isSolid() { return false; }
+    public boolean isItem() { return true; }
+    public int getMaxStackSize() { return 64; }
+    public static Material matchMaterial(String name) { return null; }
 }""",
     "org/bukkit/GameMode.java": "package org.bukkit; public enum GameMode { SURVIVAL, CREATIVE, ADVENTURE, SPECTATOR }",
     "org/bukkit/util/Vector.java": """package org.bukkit.util;
@@ -111,30 +132,86 @@ public class Vector {
     public double getX() { return 0; }
     public double getY() { return 0; }
     public double getZ() { return 0; }
+    public Vector multiply(double m) { return this; }
+}""",
+    "org/bukkit/inventory/meta/ItemMeta.java": """package org.bukkit.inventory.meta;
+public interface ItemMeta {
+    String getDisplayName();
+}""",
+    "org/bukkit/inventory/meta/BookMeta.java": """package org.bukkit.inventory.meta;
+import java.util.List;
+public interface BookMeta extends ItemMeta {
+    String getTitle();
+    List<String> getPages();
+}""",
+    "org/bukkit/inventory/meta/LeatherArmorMeta.java": """package org.bukkit.inventory.meta;
+import org.bukkit.Color;
+public interface LeatherArmorMeta extends ItemMeta {
+    void setColor(Color color);
 }""",
     "org/bukkit/inventory/ItemStack.java": """package org.bukkit.inventory;
 import org.bukkit.Material;
+import org.bukkit.inventory.meta.ItemMeta;
 public class ItemStack {
+    public ItemStack(Material type, int amount) {}
     public Material getType() { return null; }
+    public int getAmount() { return 1; }
+    public void setAmount(int amount) {}
+    public ItemMeta getItemMeta() { return null; }
+    public boolean setItemMeta(ItemMeta meta) { return true; }
+}""",
+    "org/bukkit/inventory/InventoryHolder.java": "package org.bukkit.inventory; public interface InventoryHolder {}",
+    "org/bukkit/inventory/Inventory.java": """package org.bukkit.inventory;
+import java.util.HashMap;
+public interface Inventory {
+    int getSize();
+    ItemStack getItem(int index);
+    void setItem(int index, ItemStack item);
+    HashMap<Integer, ItemStack> addItem(ItemStack... items);
+    InventoryHolder getHolder();
+}""",
+    "org/bukkit/inventory/InventoryView.java": """package org.bukkit.inventory;
+public interface InventoryView {
+    String getTitle();
+}""",
+    "org/bukkit/inventory/EntityEquipment.java": """package org.bukkit.inventory;
+public interface EntityEquipment {
+    void setHelmet(ItemStack item);
+    void setChestplate(ItemStack item);
+    void setLeggings(ItemStack item);
+    void setBoots(ItemStack item);
 }""",
     "org/bukkit/inventory/PlayerInventory.java": """package org.bukkit.inventory;
-public interface PlayerInventory {
+public interface PlayerInventory extends Inventory {
     ItemStack[] getArmorContents();
+    ItemStack getItemInMainHand();
 }""",
+    "org/bukkit/block/BlockState.java": """package org.bukkit.block;
+import org.bukkit.Location;
+public interface BlockState {
+    Location getLocation();
+}""",
+    "org/bukkit/block/Container.java": """package org.bukkit.block;
+import org.bukkit.inventory.InventoryHolder;
+public interface Container extends BlockState, InventoryHolder {}""",
     "org/bukkit/Particle.java": """package org.bukkit;
 public enum Particle { SNOWFLAKE, CLOUD }""",
     "org/bukkit/Location.java": """package org.bukkit;
 import org.bukkit.util.Vector;
-public class Location {
+public class Location implements Cloneable {
     public Location(World w, double x, double y, double z) {}
     public World getWorld() { return null; }
     public double getX() { return 0; }
     public double getY() { return 0; }
     public double getZ() { return 0; }
+    public void setY(double y) {}
     public int getBlockX() { return 0; }
     public int getBlockY() { return 0; }
     public int getBlockZ() { return 0; }
     public Vector getDirection() { return null; }
+    public Location add(double x, double y, double z) { return this; }
+    public Location add(Vector v) { return this; }
+    @Override public Location clone() { return this; }
 }""",
     "org/bukkit/block/data/BlockData.java": "package org.bukkit.block.data; public interface BlockData {}",
     "org/bukkit/block/data/Levelled.java": """package org.bukkit.block.data;
@@ -166,7 +243,7 @@ public interface Chunk {
     World getWorld();
 }""",
     "org/bukkit/entity/EntityType.java": """package org.bukkit.entity;
-public enum EntityType { SNOW_GOLEM }""",
+public enum EntityType { SNOW_GOLEM, ZOMBIE }""",
     "org/bukkit/entity/Entity.java": """package org.bukkit.entity;
 import java.util.List;
 import java.util.Set;
@@ -179,6 +256,12 @@ public interface Entity {
     boolean addScoreboardTag(String tag);
     Set<String> getScoreboardTags();
     List<Entity> getNearbyEntities(double x, double y, double z);
+    void setCustomName(String name);
+    void setCustomNameVisible(boolean flag);
+    void setInvulnerable(boolean flag);
+    void setSilent(boolean flag);
+    boolean isDead();
+    boolean isValid();
     void remove();
 }""",
     "org/bukkit/projectiles/ProjectileSource.java": "package org.bukkit.projectiles; public interface ProjectileSource {}",
@@ -197,15 +280,29 @@ public class PotionEffect {
     public PotionEffect(PotionEffectType type, int duration, int amplifier, boolean ambient, boolean particles, boolean icon) {}
 }""",
     "org/bukkit/entity/LivingEntity.java": """package org.bukkit.entity;
+import org.bukkit.inventory.EntityEquipment;
 public interface LivingEntity extends Entity {
     boolean addPotionEffect(org.bukkit.potion.PotionEffect effect);
+    void setAI(boolean ai);
+    void setRemoveWhenFarAway(boolean remove);
+    EntityEquipment getEquipment();
 }""",
+    "org/bukkit/entity/Zombie.java": """package org.bukkit.entity;
+public interface Zombie extends LivingEntity {
+    void setAdult();
+}""",
+    "org/bukkit/entity/HumanEntity.java": """package org.bukkit.entity;
+public interface HumanEntity extends LivingEntity {}""",
     "org/bukkit/entity/Player.java": """package org.bukkit.entity;
+import java.util.UUID;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
+import org.bukkit.command.CommandSender;
 import org.bukkit.inventory.PlayerInventory;
-public interface Player extends LivingEntity {
+public interface Player extends HumanEntity, CommandSender {
     String getName();
+    UUID getUniqueId();
+    boolean isOnline();
     GameMode getGameMode();
     Location getEyeLocation();
     PlayerInventory getInventory();
@@ -240,12 +337,17 @@ public interface World {
     List<Player> getPlayers();
     List<Entity> getEntities();
     void spawnParticle(Particle p, double x, double y, double z, int count, double ox, double oy, double oz, double extra);
+    void playSound(Location loc, Sound sound, float volume, float pitch);
+    void dropItemNaturally(Location loc, org.bukkit.inventory.ItemStack item);
 }""",
     "org/bukkit/scheduler/BukkitTask.java": "package org.bukkit.scheduler; public interface BukkitTask { void cancel(); }",
     "org/bukkit/scheduler/BukkitScheduler.java": """package org.bukkit.scheduler;
 import org.bukkit.plugin.Plugin;
 public interface BukkitScheduler {
     BukkitTask runTaskTimer(Plugin plugin, Runnable task, long delay, long period);
+    BukkitTask runTaskLater(Plugin plugin, Runnable task, long delay);
+    BukkitTask runTaskAsynchronously(Plugin plugin, Runnable task);
+    BukkitTask runTask(Plugin plugin, Runnable task);
 }""",
     "org/bukkit/plugin/PluginManager.java": """package org.bukkit.plugin;
 import org.bukkit.event.Listener;
@@ -262,6 +364,7 @@ public interface Server {
     PluginManager getPluginManager();
     BukkitScheduler getScheduler();
     Collection<? extends Player> getOnlinePlayers();
+    Player getPlayerExact(String name);
     List<World> getWorlds();
 }""",
     "org/bukkit/plugin/java/JavaPlugin.java": """package org.bukkit.plugin.java;

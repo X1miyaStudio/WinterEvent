@@ -57,3 +57,26 @@ snowball-pvp: true
 slowness-ticks: 30
 slowness-amplifier: 0
 snowball-particles: true
+
+# Santa Claus & wish letters (written books in chests/barrels or /wish <text>)
+santa:
+  enabled: true
+  # Titles matched (case-insensitive) on the book title, item name, first line of page 1, OR container name
+  letter-titles:
+    - "письмо деду морозу"
+    - "деду морозу"
+    - "почта деда мороза"
+    - "лист діду морозу"
+    - "діду морозу"
+    - "letter to santa"
+    - "santa"
+  wish-cooldown-hours: 24
+  bypass-admin-cooldown: true
+  # Optional Gemini AI to read wishes and choose balanced gifts automatically (keep key private!)
+  ai-enabled: false
+  gemini-api-key: ""
+  gemini-model: "gemini-2.5-flash"
+  max-gift-items: 3
+  max-item-amount: 32
+  max-rare-amount: 4
+  blacklist: []
