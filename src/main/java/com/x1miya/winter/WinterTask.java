@@ -13,6 +13,7 @@ import org.bukkit.block.Biome;
 import org.bukkit.block.Block;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.block.data.Levelled;
+import org.bukkit.block.data.Snowable;
 import org.bukkit.block.data.type.Snow;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
@@ -385,13 +386,28 @@ public final class WinterTask implements Runnable {
                 }
                 if (am == Material.SNOW) {
                     above.setType(Material.AIR, false);
+                    clearSnowyFlag(top);
                 } else if (tm == Material.SNOW) {
                     top.setType(Material.AIR, false);
+                    if (topY - 1 >= w.getMinHeight()) {
+                        clearSnowyFlag(w.getBlockAt(x, topY - 1, z));
+                    }
                 } else {
                     // Always convert ice back to water so oceans/rivers never drain
                     top.setType(Material.WATER, false);
                 }
             }
+        }
+    }
+
+    public static void clearSnowyFlag(Block below) {
+        if (below == null) {
+            return;
+        }
+        BlockData bd = below.getBlockData();
+        if (bd instanceof Snowable snowable && snowable.isSnowy()) {
+            snowable.setSnowy(false);
+            below.setBlockData(snowable, false);
         }
     }
 

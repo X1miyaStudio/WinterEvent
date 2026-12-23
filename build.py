@@ -248,6 +248,11 @@ public class Location implements Cloneable {
 public interface Levelled extends BlockData {
     int getLevel();
 }""",
+    "org/bukkit/block/data/Snowable.java": """package org.bukkit.block.data;
+public interface Snowable extends BlockData {
+    boolean isSnowy();
+    void setSnowy(boolean snowy);
+}""",
     "org/bukkit/block/data/type/Snow.java": """package org.bukkit.block.data.type;
 import org.bukkit.block.data.BlockData;
 public interface Snow extends BlockData {
