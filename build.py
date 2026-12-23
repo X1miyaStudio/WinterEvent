@@ -211,6 +211,12 @@ public interface BlockState {
     "org/bukkit/block/Container.java": """package org.bukkit.block;
 import org.bukkit.inventory.InventoryHolder;
 public interface Container extends BlockState, InventoryHolder {}""",
+    "org/bukkit/block/DoubleChest.java": """package org.bukkit.block;
+import org.bukkit.Location;
+import org.bukkit.inventory.InventoryHolder;
+public class DoubleChest implements InventoryHolder {
+    public Location getLocation() { return null; }
+}""",
     "org/bukkit/Particle.java": """package org.bukkit;
 public enum Particle { SNOWFLAKE, CLOUD, WHITE_SMOKE, END_ROD }""",
     "org/bukkit/Location.java": """package org.bukkit;

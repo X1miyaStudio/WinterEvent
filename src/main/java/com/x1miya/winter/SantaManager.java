@@ -32,6 +32,7 @@ import org.bukkit.Sound;
 import org.bukkit.World;
 import org.bukkit.block.BlockState;
 import org.bukkit.block.Container;
+import org.bukkit.block.DoubleChest;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.LivingEntity;
@@ -58,7 +59,8 @@ public final class SantaManager {
     private static final Set<String> RARE_MATERIALS = Set.of(
         "DIAMOND", "DIAMOND_BLOCK", "EMERALD", "EMERALD_BLOCK",
         "GOLD_INGOT", "GOLD_BLOCK", "GOLDEN_APPLE", "ANCIENT_DEBRIS",
-        "HEART_OF_THE_SEA", "TRIDENT", "SHULKER_SHELL", "NETHER_QUARTZ_ORE"
+        "HEART_OF_THE_SEA", "TRIDENT", "SHULKER_SHELL", "NETHER_QUARTZ_ORE",
+        "BREEZE_ROD", "WIND_CHARGE"
     );
     private static final Set<String> HARD_BLOCKED = Set.of(
         "BEDROCK", "BARRIER", "LIGHT", "SPAWNER", "END_PORTAL_FRAME",
@@ -66,7 +68,8 @@ public final class SantaManager {
         "COMMAND_BLOCK_MINECART", "STRUCTURE_BLOCK", "STRUCTURE_VOID",
         "JIGSAW", "DEBUG_STICK", "KNOWLEDGE_BOOK", "ELYTRA",
         "TOTEM_OF_UNDYING", "BEACON", "NETHER_STAR", "DRAGON_EGG",
-        "ENCHANTED_GOLDEN_APPLE", "REINFORCED_DEEPSLATE", "TRIAL_SPAWNER", "VAULT"
+        "ENCHANTED_GOLDEN_APPLE", "REINFORCED_DEEPSLATE", "TRIAL_SPAWNER", "VAULT",
+        "MACE", "HEAVY_CORE", "OMINOUS_TRIAL_KEY"
     );
 
     private static final Pattern ITEMS_OBJ_PATTERN = Pattern.compile(
@@ -198,6 +201,12 @@ public final class SantaManager {
         Location effectLoc = null;
         if (holder instanceof Container c) {
             effectLoc = c.getLocation().add(0.5, 1.0, 0.5);
+        } else if (holder instanceof DoubleChest dc) {
+            Location dloc = dc.getLocation();
+            if (dloc == null) {
+                return false;
+            }
+            effectLoc = dloc.add(0.5, 1.0, 0.5);
         } else if (holder instanceof BlockState bs) {
             effectLoc = bs.getLocation().add(0.5, 1.0, 0.5);
         } else {
@@ -436,7 +445,7 @@ public final class SantaManager {
                 + "Правила баланса: максимум " + maxItems + " предметов, обычных до " + maxAmt + ", "
                 + "редких (DIAMOND, EMERALD, GOLD_INGOT, GOLDEN_APPLE) до " + maxRare + ". "
                 + "СТРОГО ЗАПРЕЩЕНЫ: BEDROCK, BARRIER, COMMAND_BLOCK, SPAWNER, ELYTRA, NETHERITE_*, "
-                + "TOTEM_OF_UNDYING, BEACON, NETHER_STAR, DRAGON_EGG, ENCHANTED_GOLDEN_APPLE. "
+                + "TOTEM_OF_UNDYING, BEACON, NETHER_STAR, DRAGON_EGG, ENCHANTED_GOLDEN_APPLE, MACE, HEAVY_CORE. "
                 + "Если игрок просит читерскую имбу или грубит — мягко пошути в reply и подари COAL (1-4 шт.) и/или COOKIE (4 шт.). "
                 + "Используй только настоящие Bukkit Material имена в ВЕРХНЕМ_РЕГИСТРЕ (например: COOKIE, QUARTZ_BLOCK, SNOWBALL, FIREWORK_ROCKET, IRON_INGOT, SPRUCE_LOG).";
 
@@ -592,6 +601,24 @@ public final class SantaManager {
                 player.sendMessage("§7(Подарок уже ждёт внутри твоего сундука/бочки!)");
             }
         }
+        String giftSummary = formatGiftSummary(gifts);
+        appendWishLog("SANTA -> " + player.getName(), "gift", reply + " | " + giftSummary);
+        notifyAdmins("§c[Ответ Деда Мороза -> §e" + player.getName() + "§c] §f" + reply + " §7[" + giftSummary + "]");
+    }
+
+    private static String formatGiftSummary(List<ItemStack> gifts) {
+        if (gifts == null || gifts.isEmpty()) {
+            return "none";
+        }
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < gifts.size(); i++) {
+            ItemStack item = gifts.get(i);
+            if (i > 0) {
+                sb.append(", ");
+            }
+            sb.append(item.getType().name()).append(" x").append(item.getAmount());
+        }
+        return sb.toString();
     }
 
     private static void giveOrDrop(Player player, ItemStack item) {
