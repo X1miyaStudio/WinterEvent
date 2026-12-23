@@ -55,6 +55,8 @@ blizzard-wind: true
 accumulate-snow: true
 freeze-water: true
 max-snow-layers: 8
+# Maximum total snowdrift height in full blocks (1 block = 8 layers; 5 blocks = 40 layers)
+max-snow-blocks: 5
 max-block-light: 11
 snow-checks-per-player: 24
 snow-radius: 28

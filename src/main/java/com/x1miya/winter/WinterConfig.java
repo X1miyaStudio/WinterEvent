@@ -39,6 +39,7 @@ public final class WinterConfig {
     private volatile boolean accumulateSnow = true;
     private volatile boolean freezeWater = true;
     private volatile int maxSnowLayers = 4;
+    private volatile int maxSnowBlocks = 5;
     private volatile int maxBlockLight = 11;
     private volatile int snowChecksPerPlayer = 6;
     private volatile int snowRadius = 28;
@@ -117,6 +118,7 @@ public final class WinterConfig {
         accumulateSnow = cfg.getBoolean("accumulate-snow", true);
         freezeWater = cfg.getBoolean("freeze-water", true);
         maxSnowLayers = clamp(cfg.getInt("max-snow-layers", 4), 1, 8);
+        maxSnowBlocks = clamp(cfg.getInt("max-snow-blocks", 5), 1, 16);
         maxBlockLight = clamp(cfg.getInt("max-block-light", 11), 0, 15);
         snowChecksPerPlayer = clamp(cfg.getInt("snow-checks-per-player", 6), 1, 64);
         snowRadius = clamp(cfg.getInt("snow-radius", 28), 6, 96);
@@ -211,6 +213,7 @@ public final class WinterConfig {
     public boolean isFreezeWater() { return freezeWater; }
     public int getMaxSnowLayers() { return maxSnowLayers; }
     public void setMaxSnowLayers(int maxSnowLayers) { this.maxSnowLayers = clamp(maxSnowLayers, 1, 8); }
+    public int getMaxSnowBlocks() { return maxSnowBlocks; }
     public int getMaxBlockLight() { return maxBlockLight; }
     public int getSnowChecksPerPlayer() { return snowChecksPerPlayer; }
     public int getSnowRadius() { return snowRadius; }

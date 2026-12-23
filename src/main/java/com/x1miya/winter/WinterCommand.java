@@ -238,18 +238,24 @@ public final class WinterCommand implements CommandExecutor, TabCompleter {
                     WinterTask.clearSnowyFlag(top);
                     snowRemoved++;
                 }
-                Material tm = top.getType();
-                if (tm == Material.SNOW) {
-                    top.setType(Material.AIR, false);
-                    if (topY - 1 >= minY) {
-                        WinterTask.clearSnowyFlag(w.getBlockAt(x, topY - 1, z));
-                    }
+                int sy = topY;
+                while (sy >= minY && w.getBlockAt(x, sy, z).getType() == Material.SNOW) {
+                    w.getBlockAt(x, sy, z).setType(Material.AIR, false);
                     snowRemoved++;
-                } else if (tm == Material.ICE) {
-                    top.setType(Material.WATER, false);
-                    iceThawed++;
+                    sy--;
+                }
+                if (sy != topY) {
+                    if (sy >= minY) {
+                        WinterTask.clearSnowyFlag(w.getBlockAt(x, sy, z));
+                    }
                 } else {
-                    WinterTask.clearSnowyFlag(top);
+                    Material tm = top.getType();
+                    if (tm == Material.ICE) {
+                        top.setType(Material.WATER, false);
+                        iceThawed++;
+                    } else {
+                        WinterTask.clearSnowyFlag(top);
+                    }
                 }
             }
         }

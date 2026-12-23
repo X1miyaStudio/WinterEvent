@@ -184,22 +184,14 @@ public final class WinterTask implements Runnable {
 
                     if (am == Material.SNOW) {
                         if (rng.nextInt(5) == 0 && above.getLightFromBlocks() < maxLight) {
-                            BlockData bd = above.getBlockData();
-                            if (bd instanceof Snow snow && snow.getLayers() < maxLayers) {
-                                snow.setLayers(snow.getLayers() + 1);
-                                above.setBlockData(snow, false);
-                            }
+                            stackSnowUp(w, x, topY + 1, z, above, maxLayers, config.getMaxSnowBlocks());
                         }
                         continue;
                     }
 
                     if (tm == Material.SNOW) {
                         if (rng.nextInt(5) == 0 && top.getLightFromBlocks() < maxLight) {
-                            BlockData bd = top.getBlockData();
-                            if (bd instanceof Snow snow && snow.getLayers() < maxLayers) {
-                                snow.setLayers(snow.getLayers() + 1);
-                                top.setBlockData(snow, false);
-                            }
+                            stackSnowUp(w, x, topY, z, top, maxLayers, config.getMaxSnowBlocks());
                         }
                         continue;
                     }
@@ -499,6 +491,40 @@ public final class WinterTask implements Runnable {
                     top.setType(Material.WATER, false);
                 }
             }
+        }
+    }
+
+    private static void stackSnowUp(World w, int x, int y, int z, Block snowBlock, int maxLayersPerBlock, int maxBlocks) {
+        BlockData bd = snowBlock.getBlockData();
+        if (!(bd instanceof Snow snow)) {
+            return;
+        }
+        int curLayers = snow.getLayers();
+        if (curLayers < maxLayersPerBlock) {
+            snow.setLayers(curLayers + 1);
+            snowBlock.setBlockData(snow, false);
+            return;
+        }
+        // When current block is full (8 layers), pile a new snow layer on top up to maxBlocks total height
+        if (curLayers < 8 || maxBlocks <= 1 || y >= w.getMaxHeight() - 2) {
+            return;
+        }
+        int depth = 1;
+        int minY = w.getMinHeight();
+        for (int cy = y - 1; cy >= minY && depth < maxBlocks; cy--) {
+            if (w.getBlockAt(x, cy, z).getType() == Material.SNOW) {
+                depth++;
+            } else {
+                break;
+            }
+        }
+        if (depth >= maxBlocks) {
+            return;
+        }
+        Block next = w.getBlockAt(x, y + 1, z);
+        Material nm = next.getType();
+        if (nm == Material.AIR || nm == Material.CAVE_AIR) {
+            next.setType(Material.SNOW, false);
         }
     }
 
