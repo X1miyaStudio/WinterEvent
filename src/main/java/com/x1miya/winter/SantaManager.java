@@ -8,6 +8,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.time.Duration;
 import java.time.LocalDateTime;
@@ -82,6 +83,7 @@ public final class SantaManager {
     private final WinterPlugin plugin;
     private final WinterConfig config;
     private final File wishesFile;
+    private final File cooldownsFile;
     private final HttpClient httpClient;
     private final Map<UUID, Long> lastWishMs = new HashMap<>();
     private final List<SantaSleighSequence> activeSequences = new ArrayList<>();
@@ -91,17 +93,70 @@ public final class SantaManager {
         this.plugin = plugin;
         this.config = config;
         this.wishesFile = new File(plugin.getDataFolder(), "wishes.log");
+        this.cooldownsFile = new File(plugin.getDataFolder(), "cooldowns.txt");
         this.httpClient = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(8))
             .build();
+        loadCooldowns();
     }
 
     public void cleanupAllActive() {
+        saveCooldowns();
         pendingDeliveries.clear();
         List<SantaSleighSequence> copy = new ArrayList<>(activeSequences);
         activeSequences.clear();
         for (SantaSleighSequence seq : copy) {
             seq.cleanup();
+        }
+    }
+
+    private void loadCooldowns() {
+        if (!cooldownsFile.exists()) {
+            return;
+        }
+        try {
+            List<String> lines = Files.readAllLines(cooldownsFile.toPath(), StandardCharsets.UTF_8);
+            for (String line : lines) {
+                int eq = line.indexOf('=');
+                if (eq <= 0) {
+                    continue;
+                }
+                try {
+                    UUID uid = UUID.fromString(line.substring(0, eq).trim());
+                    long ts = Long.parseLong(line.substring(eq + 1).trim());
+                    lastWishMs.put(uid, ts);
+                } catch (IllegalArgumentException ignored) {
+                }
+            }
+        } catch (IOException ignored) {
+        }
+    }
+
+    private void recordCooldown(Player player) {
+        if (player == null) {
+            return;
+        }
+        lastWishMs.put(player.getUniqueId(), System.currentTimeMillis());
+        saveCooldowns();
+    }
+
+    private void saveCooldowns() {
+        try {
+            File parent = cooldownsFile.getParentFile();
+            if (parent != null && !parent.exists()) {
+                parent.mkdirs();
+            }
+            long cutoff = System.currentTimeMillis() - (Math.max(1, config.getWishCooldownHours()) * 3600_000L);
+            StringBuilder sb = new StringBuilder();
+            for (Map.Entry<UUID, Long> e : lastWishMs.entrySet()) {
+                if (e.getValue() != null && e.getValue() >= cutoff) {
+                    sb.append(e.getKey()).append('=').append(e.getValue()).append(System.lineSeparator());
+                }
+            }
+            File tmp = new File(parent, "cooldowns.txt.tmp");
+            Files.writeString(tmp.toPath(), sb.toString(), StandardCharsets.UTF_8);
+            Files.move(tmp.toPath(), cooldownsFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException ignored) {
         }
     }
 
@@ -239,7 +294,7 @@ public final class SantaManager {
 
             final Location boxLoc = effectLoc;
             final Inventory targetInv = inv;
-            lastWishMs.put(player.getUniqueId(), System.currentTimeMillis());
+            recordCooldown(player);
             appendWishLog(player.getName(), "container", wishText);
             notifyAdmins("§c[Письмо Деду Морозу] §e" + player.getName() + "§7: §f" + wishText);
 
@@ -272,7 +327,7 @@ public final class SantaManager {
         if (clean.length() > 500) {
             clean = clean.substring(0, 500);
         }
-        lastWishMs.put(player.getUniqueId(), System.currentTimeMillis());
+        recordCooldown(player);
         appendWishLog(player.getName(), source, clean);
         notifyAdmins("§c[Письмо Деду Морозу] §e" + player.getName() + "§7: §f" + clean);
         player.sendMessage(buildPickupNotice(player.getWorld(), false));
