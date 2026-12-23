@@ -9,8 +9,8 @@ Turns the Overworld into real vanilla snowfall without client mods or resource p
 - **True vanilla snowfall:** Converts loaded Overworld surface biomes (`Y=48..256`) to `snowy_taiga` (configurable), leaving caves untouched.
 - **Reversible biome backup:** Saves all 16 surface biome columns (`4x4` grid) per chunk to `plugins/WinterEvent/biomes_backup.txt` using atomic file writes. Run `/winter restore` when the event ends to bring original biomes back as chunks load.
 - **Gradual spring thaw:** While `restore-mode` is active, `spring-thaw: true` slowly removes snow layers and converts surface `ICE` back into `WATER` (never `AIR`, leaving `PACKED_ICE` and `BLUE_ICE` untouched) around players in non-snowy biomes.
-- **Eternal storm:** Keeps snowfall running continuously and cancels weather-clear events while active.
-- **Snow accumulation & water freezing:** Places snow layers up to `max-snow-layers` and freezes open-sky water source blocks around players. Respects `max-block-light` so lit bases, torches, and lanterns stay clear.
+- **Periodic snowfall (optional eternal storm):** Uses natural weather cycles by default (`eternal-storm: false`), or enable `eternal-storm: true` to lock snowfall continuously.
+- **Snow accumulation & water freezing:** During snowfall, piles snow layers up to `max-snow-layers` (default `4`, checking both `topY` and `topY+1`) and freezes open-sky water source blocks around players. Respects `max-block-light` so lit bases, torches, and lanterns stay clear.
 - **Natural Snow Golems:** Spawns tagged Snow Golems (`x1_winter_golem`) around players with a per-area cap. Clean them up anytime with `/winter clean`.
 - **Snowball combat:** Configurable snowball damage for players and golems (never nerfs vanilla Blaze damage), optional PvP toggle, Slowness effect, and snowflake hit particles.
 
@@ -37,11 +37,11 @@ convert-biomes: true
 winter-biome: snowy_taiga
 restore-mode: false
 
-eternal-storm: true
+eternal-storm: false
 
 accumulate-snow: true
 freeze-water: true
-max-snow-layers: 2
+max-snow-layers: 4
 max-block-light: 11
 snow-checks-per-player: 6
 snow-radius: 28

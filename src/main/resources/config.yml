@@ -19,13 +19,13 @@ restore-mode: false
 spring-thaw: true
 thaw-checks-per-player: 10
 
-# Keep snowfall active continuously and block weather from clearing
-eternal-storm: true
+# Keep snowfall active continuously and block weather from clearing (false = natural periodic snowfalls)
+eternal-storm: false
 
-# Extra snow layer accumulation and open-sky water freezing around players
+# Extra snow layer accumulation and open-sky water freezing around players (during snowfall)
 accumulate-snow: true
 freeze-water: true
-max-snow-layers: 2
+max-snow-layers: 4
 max-block-light: 11
 snow-checks-per-player: 6
 snow-radius: 28

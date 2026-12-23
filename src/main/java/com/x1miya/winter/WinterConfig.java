@@ -18,10 +18,10 @@ public final class WinterConfig {
     private volatile boolean restoreMode = false;
     private volatile boolean springThaw = true;
     private volatile int thawChecksPerPlayer = 10;
-    private volatile boolean eternalStorm = true;
+    private volatile boolean eternalStorm = false;
     private volatile boolean accumulateSnow = true;
     private volatile boolean freezeWater = true;
-    private volatile int maxSnowLayers = 2;
+    private volatile int maxSnowLayers = 4;
     private volatile int maxBlockLight = 11;
     private volatile int snowChecksPerPlayer = 6;
     private volatile int snowRadius = 28;
@@ -59,10 +59,10 @@ public final class WinterConfig {
         restoreMode = cfg.getBoolean("restore-mode", false);
         springThaw = cfg.getBoolean("spring-thaw", true);
         thawChecksPerPlayer = clamp(cfg.getInt("thaw-checks-per-player", 10), 1, 64);
-        eternalStorm = cfg.getBoolean("eternal-storm", true);
+        eternalStorm = cfg.getBoolean("eternal-storm", false);
         accumulateSnow = cfg.getBoolean("accumulate-snow", true);
         freezeWater = cfg.getBoolean("freeze-water", true);
-        maxSnowLayers = clamp(cfg.getInt("max-snow-layers", 2), 1, 8);
+        maxSnowLayers = clamp(cfg.getInt("max-snow-layers", 4), 1, 8);
         maxBlockLight = clamp(cfg.getInt("max-block-light", 11), 0, 15);
         snowChecksPerPlayer = clamp(cfg.getInt("snow-checks-per-player", 6), 1, 64);
         snowRadius = clamp(cfg.getInt("snow-radius", 28), 6, 96);

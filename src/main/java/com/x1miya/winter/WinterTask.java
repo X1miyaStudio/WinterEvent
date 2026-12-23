@@ -68,8 +68,9 @@ public final class WinterTask implements Runnable {
             int px = pl.getBlockX();
             int pz = pl.getBlockZ();
 
-            // 1. Snow layer accumulation & surface water freezing under open sky
-            if (doSnow || doIce) {
+            // 1. Snow layer accumulation & surface water freezing under open sky (only while snowing)
+            boolean snowing = w.hasStorm();
+            if (snowing && (doSnow || doIce)) {
                 for (int i = 0; i < checks; i++) {
                     int x = px + rng.nextInt(-radius, radius + 1);
                     int z = pz + rng.nextInt(-radius, radius + 1);
@@ -96,8 +97,22 @@ public final class WinterTask implements Runnable {
                         continue;
                     }
 
+                    Block above = w.getBlockAt(x, topY + 1, z);
+                    Material am = above.getType();
+
+                    if (am == Material.SNOW) {
+                        if (rng.nextInt(5) == 0 && above.getLightFromBlocks() < maxLight) {
+                            BlockData bd = above.getBlockData();
+                            if (bd instanceof Snow snow && snow.getLayers() < maxLayers) {
+                                snow.setLayers(snow.getLayers() + 1);
+                                above.setBlockData(snow, false);
+                            }
+                        }
+                        continue;
+                    }
+
                     if (tm == Material.SNOW) {
-                        if (rng.nextInt(12) == 0 && top.getLightFromBlocks() < maxLight) {
+                        if (rng.nextInt(5) == 0 && top.getLightFromBlocks() < maxLight) {
                             BlockData bd = top.getBlockData();
                             if (bd instanceof Snow snow && snow.getLayers() < maxLayers) {
                                 snow.setLayers(snow.getLayers() + 1);
@@ -110,8 +125,6 @@ public final class WinterTask implements Runnable {
                     if (!isSnowableSurface(tm)) {
                         continue;
                     }
-                    Block above = w.getBlockAt(x, topY + 1, z);
-                    Material am = above.getType();
                     if ((am == Material.AIR || am == Material.CAVE_AIR)
                         && above.getLightFromBlocks() < maxLight) {
                         above.setType(Material.SNOW, false);
