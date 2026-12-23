@@ -2,10 +2,12 @@ package com.x1miya.winter;
 
 import java.util.concurrent.ThreadLocalRandom;
 
+import org.bukkit.GameMode;
 import org.bukkit.Keyed;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
+import org.bukkit.Particle;
 import org.bukkit.World;
 import org.bukkit.block.Biome;
 import org.bukkit.block.Block;
@@ -15,6 +17,9 @@ import org.bukkit.block.data.type.Snow;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.PlayerInventory;
+import org.bukkit.util.Vector;
 
 public final class WinterTask implements Runnable {
 
@@ -24,6 +29,9 @@ public final class WinterTask implements Runnable {
     private final WinterConfig config;
     private final BiomeManager biomeManager;
     private int tickCounter = 0;
+    private int weatherCycleTicks = 0;
+    private boolean cycleStorming = false;
+    private boolean cycleInitialized = false;
 
     public WinterTask(WinterPlugin plugin, WinterConfig config, BiomeManager biomeManager) {
         this.plugin = plugin;
@@ -51,9 +59,17 @@ public final class WinterTask implements Runnable {
             return;
         }
 
+        // Automatic periodic storm/clear cycle when eternal-storm is disabled
+        if (!config.isEternalStorm() && config.isWeatherCycle()) {
+            tickWeatherCycle();
+        }
+
         boolean doSnow = config.isAccumulateSnow();
         boolean doIce = config.isFreezeWater();
         boolean doGolems = config.isSpawnSnowmen() && (tickCounter % 24 == 0) && config.getMaxGolemsNearPlayer() > 0;
+        boolean doFreeze = config.isFreezeMechanic() && (tickCounter % 2 == 0);
+        boolean doBreath = config.isBreathVapor() && (tickCounter % 5 == 0);
+        boolean doWind = config.isBlizzardWind();
         int maxLight = config.getMaxBlockLight();
         int checks = config.getSnowChecksPerPlayer();
         int radius = config.getSnowRadius();
@@ -136,6 +152,119 @@ public final class WinterTask implements Runnable {
             if (doGolems && rng.nextInt(4) == 0) {
                 trySpawnSnowGolem(w, p, px, pz, rng);
             }
+
+            // 3. Frost vignette / warming, breath vapor, and blizzard wind gusts
+            boolean openSky = isOutdoors(w, px, pl.getBlockY(), pz);
+            if (doFreeze) {
+                tickPlayerFreeze(w, p, openSky, snowing);
+            }
+            if (doBreath && openSky && rng.nextInt(10) < 6) {
+                spawnBreathVapor(p);
+            }
+            if (doWind && snowing && openSky) {
+                spawnWindGust(p, pl, rng);
+            }
+        }
+    }
+
+    private void tickWeatherCycle() {
+        if (!cycleInitialized) {
+            cycleInitialized = true;
+            for (World w : plugin.getServer().getWorlds()) {
+                if (config.isWorldAllowed(w)) {
+                    cycleStorming = w.hasStorm();
+                    break;
+                }
+            }
+            weatherCycleTicks = 0;
+            return;
+        }
+        weatherCycleTicks += 10;
+        int targetTicks = (cycleStorming ? config.getStormMinutes() : config.getClearMinutes()) * 60 * 20;
+        if (weatherCycleTicks >= targetTicks) {
+            weatherCycleTicks = 0;
+            cycleStorming = !cycleStorming;
+            int nextDuration = (cycleStorming ? config.getStormMinutes() : config.getClearMinutes()) * 60 * 20 + 200;
+            for (World w : plugin.getServer().getWorlds()) {
+                if (config.isWorldAllowed(w)) {
+                    w.setStorm(cycleStorming);
+                    w.setWeatherDuration(nextDuration);
+                }
+            }
+        }
+    }
+
+    private boolean isOutdoors(World w, int x, int y, int z) {
+        if (!w.isChunkLoaded(x >> 4, z >> 4)) {
+            return false;
+        }
+        int topY = w.getHighestBlockYAt(x, z);
+        return y >= topY - 1;
+    }
+
+    private void tickPlayerFreeze(World w, Player p, boolean openSky, boolean snowing) {
+        GameMode gm = p.getGameMode();
+        if (gm == GameMode.CREATIVE || gm == GameMode.SPECTATOR) {
+            if (p.getFreezeTicks() > 0) {
+                p.setFreezeTicks(0);
+            }
+            return;
+        }
+        Location loc = p.getLocation();
+        Block feet = w.getBlockAt(loc.getBlockX(), loc.getBlockY(), loc.getBlockZ());
+        int light = feet.getLightFromBlocks();
+        int leatherPieces = countLeatherArmor(p.getInventory());
+        boolean warm = !openSky || !snowing || light >= config.getFreezeHeatLight() || leatherPieces >= 4;
+
+        int current = p.getFreezeTicks();
+        if (warm) {
+            if (current > 0) {
+                p.setFreezeTicks(Math.max(0, current - 8));
+            }
+            return;
+        }
+        int cap = config.isFreezeDamage() ? 160 : 130;
+        int gain = Math.max(1, 5 - leatherPieces);
+        if (current < cap) {
+            p.setFreezeTicks(Math.min(cap, current + gain));
+        }
+    }
+
+    private static int countLeatherArmor(PlayerInventory inv) {
+        if (inv == null) {
+            return 0;
+        }
+        int count = 0;
+        ItemStack[] armor = inv.getArmorContents();
+        if (armor == null) {
+            return 0;
+        }
+        for (ItemStack item : armor) {
+            if (item != null && item.getType().name().startsWith("LEATHER_")) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    private static void spawnBreathVapor(Player p) {
+        Location eye = p.getEyeLocation();
+        Vector dir = eye.getDirection();
+        double x = eye.getX() + dir.getX() * 0.42;
+        double y = eye.getY() - 0.14 + dir.getY() * 0.35;
+        double z = eye.getZ() + dir.getZ() * 0.42;
+        p.spawnParticle(Particle.CLOUD, x, y, z, 1, 0.04, 0.02, 0.04, 0.008);
+    }
+
+    private void spawnWindGust(Player p, Location pl, ThreadLocalRandom rng) {
+        double angle = (tickCounter * 0.015);
+        double windX = Math.cos(angle) * 0.12;
+        double windZ = Math.sin(angle) * 0.12;
+        for (int i = 0; i < 4; i++) {
+            double x = pl.getX() + rng.nextDouble(-7.0, 7.0);
+            double y = pl.getY() + rng.nextDouble(0.5, 4.5);
+            double z = pl.getZ() + rng.nextDouble(-7.0, 7.0);
+            p.spawnParticle(Particle.SNOWFLAKE, x, y, z, 1, windX, -0.05, windZ, 0.05);
         }
     }
 

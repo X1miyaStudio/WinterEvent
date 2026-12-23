@@ -105,9 +105,26 @@ public enum Material {
     public boolean isOccluding() { return false; }
     public boolean isSolid() { return false; }
 }""",
+    "org/bukkit/GameMode.java": "package org.bukkit; public enum GameMode { SURVIVAL, CREATIVE, ADVENTURE, SPECTATOR }",
+    "org/bukkit/util/Vector.java": """package org.bukkit.util;
+public class Vector {
+    public double getX() { return 0; }
+    public double getY() { return 0; }
+    public double getZ() { return 0; }
+}""",
+    "org/bukkit/inventory/ItemStack.java": """package org.bukkit.inventory;
+import org.bukkit.Material;
+public class ItemStack {
+    public Material getType() { return null; }
+}""",
+    "org/bukkit/inventory/PlayerInventory.java": """package org.bukkit.inventory;
+public interface PlayerInventory {
+    ItemStack[] getArmorContents();
+}""",
     "org/bukkit/Particle.java": """package org.bukkit;
-public enum Particle { SNOWFLAKE }""",
+public enum Particle { SNOWFLAKE, CLOUD }""",
     "org/bukkit/Location.java": """package org.bukkit;
+import org.bukkit.util.Vector;
 public class Location {
     public Location(World w, double x, double y, double z) {}
     public World getWorld() { return null; }
@@ -117,6 +134,7 @@ public class Location {
     public int getBlockX() { return 0; }
     public int getBlockY() { return 0; }
     public int getBlockZ() { return 0; }
+    public Vector getDirection() { return null; }
 }""",
     "org/bukkit/block/data/BlockData.java": "package org.bukkit.block.data; public interface BlockData {}",
     "org/bukkit/block/data/Levelled.java": """package org.bukkit.block.data;
@@ -183,8 +201,16 @@ public interface LivingEntity extends Entity {
     boolean addPotionEffect(org.bukkit.potion.PotionEffect effect);
 }""",
     "org/bukkit/entity/Player.java": """package org.bukkit.entity;
+import org.bukkit.GameMode;
+import org.bukkit.Location;
+import org.bukkit.inventory.PlayerInventory;
 public interface Player extends LivingEntity {
     String getName();
+    GameMode getGameMode();
+    Location getEyeLocation();
+    PlayerInventory getInventory();
+    int getFreezeTicks();
+    void setFreezeTicks(int ticks);
     void spawnParticle(org.bukkit.Particle p, double x, double y, double z, int count, double ox, double oy, double oz, double extra);
 }""",
     "org/bukkit/World.java": """package org.bukkit;

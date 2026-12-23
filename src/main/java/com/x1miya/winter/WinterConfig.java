@@ -19,6 +19,14 @@ public final class WinterConfig {
     private volatile boolean springThaw = true;
     private volatile int thawChecksPerPlayer = 10;
     private volatile boolean eternalStorm = false;
+    private volatile boolean weatherCycle = true;
+    private volatile int stormMinutes = 8;
+    private volatile int clearMinutes = 16;
+    private volatile boolean freezeMechanic = true;
+    private volatile boolean freezeDamage = false;
+    private volatile int freezeHeatLight = 10;
+    private volatile boolean breathVapor = true;
+    private volatile boolean blizzardWind = true;
     private volatile boolean accumulateSnow = true;
     private volatile boolean freezeWater = true;
     private volatile int maxSnowLayers = 4;
@@ -60,6 +68,14 @@ public final class WinterConfig {
         springThaw = cfg.getBoolean("spring-thaw", true);
         thawChecksPerPlayer = clamp(cfg.getInt("thaw-checks-per-player", 10), 1, 64);
         eternalStorm = cfg.getBoolean("eternal-storm", false);
+        weatherCycle = cfg.getBoolean("weather-cycle", true);
+        stormMinutes = clamp(cfg.getInt("storm-minutes", 8), 1, 120);
+        clearMinutes = clamp(cfg.getInt("clear-minutes", 16), 1, 120);
+        freezeMechanic = cfg.getBoolean("freeze-mechanic", true);
+        freezeDamage = cfg.getBoolean("freeze-damage", false);
+        freezeHeatLight = clamp(cfg.getInt("freeze-heat-light", 10), 1, 15);
+        breathVapor = cfg.getBoolean("breath-vapor", true);
+        blizzardWind = cfg.getBoolean("blizzard-wind", true);
         accumulateSnow = cfg.getBoolean("accumulate-snow", true);
         freezeWater = cfg.getBoolean("freeze-water", true);
         maxSnowLayers = clamp(cfg.getInt("max-snow-layers", 4), 1, 8);
@@ -102,6 +118,14 @@ public final class WinterConfig {
     public int getThawChecksPerPlayer() { return thawChecksPerPlayer; }
 
     public boolean isEternalStorm() { return eternalStorm; }
+    public boolean isWeatherCycle() { return weatherCycle; }
+    public int getStormMinutes() { return stormMinutes; }
+    public int getClearMinutes() { return clearMinutes; }
+    public boolean isFreezeMechanic() { return freezeMechanic; }
+    public boolean isFreezeDamage() { return freezeDamage; }
+    public int getFreezeHeatLight() { return freezeHeatLight; }
+    public boolean isBreathVapor() { return breathVapor; }
+    public boolean isBlizzardWind() { return blizzardWind; }
     public boolean isAccumulateSnow() { return accumulateSnow; }
     public boolean isFreezeWater() { return freezeWater; }
     public int getMaxSnowLayers() { return maxSnowLayers; }

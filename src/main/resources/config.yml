@@ -22,6 +22,20 @@ thaw-checks-per-player: 10
 # Keep snowfall active continuously and block weather from clearing (false = natural periodic snowfalls)
 eternal-storm: false
 
+# Automatic snowfall cycle when eternal-storm is false
+weather-cycle: true
+storm-minutes: 8
+clear-minutes: 16
+
+# Frost vignette when standing outdoors during snowfall; warm up near light/fire, indoors, or in leather armor
+freeze-mechanic: true
+freeze-damage: false
+freeze-heat-light: 10
+
+# Subtle cold breath puffs outdoors and wind-blown snowflakes during storms
+breath-vapor: true
+blizzard-wind: true
+
 # Extra snow layer accumulation and open-sky water freezing around players (during snowfall)
 # max-snow-layers syncs two-way with vanilla gamerule snow_accumulation_height
 accumulate-snow: true

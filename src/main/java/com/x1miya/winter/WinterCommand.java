@@ -6,17 +6,21 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 
+import org.bukkit.Location;
+import org.bukkit.Material;
 import org.bukkit.World;
+import org.bukkit.block.Block;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabCompleter;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.Player;
 
 public final class WinterCommand implements CommandExecutor, TabCompleter {
 
     private static final List<String> SUBCOMMANDS = Arrays.asList(
-        "on", "off", "restore", "clean", "reload", "status"
+        "on", "off", "restore", "thaw", "clean", "reload", "status"
     );
 
     private final WinterPlugin plugin;
@@ -41,6 +45,8 @@ public final class WinterCommand implements CommandExecutor, TabCompleter {
                 + ", storm=" + config.isEternalStorm()
                 + ", snow=" + config.isAccumulateSnow()
                 + ", ice=" + config.isFreezeWater()
+                + ", cycle=" + config.isWeatherCycle()
+                + ", freeze=" + config.isFreezeMechanic()
                 + ", snowmen=" + config.isSpawnSnowmen()
                 + ", dmg=" + config.getPlayerSnowballDamage()
                 + ", backedUpChunks=" + biomeManager.getBackedUpChunkCount());
@@ -98,6 +104,25 @@ public final class WinterCommand implements CommandExecutor, TabCompleter {
                 sender.sendMessage("[WinterEvent] Removed " + removed + " winter snowmen.");
                 return true;
 
+            case "thaw":
+                if (!(sender instanceof Player player)) {
+                    sender.sendMessage("[WinterEvent] Usage in-game: /winter thaw [radius]");
+                    return true;
+                }
+                int radius = 16;
+                if (args.length >= 2) {
+                    try {
+                        radius = Math.max(1, Math.min(64, Integer.parseInt(args[1])));
+                    } catch (NumberFormatException ignored) {
+                        sender.sendMessage("[WinterEvent] Invalid radius. Usage: /winter thaw [1-64]");
+                        return true;
+                    }
+                }
+                int[] cleared = thawAround(player, radius);
+                sender.sendMessage("[WinterEvent] Thawed " + cleared[0] + " snow and " + cleared[1]
+                    + " ice blocks in radius " + radius + ".");
+                return true;
+
             case "reload":
                 plugin.reloadPluginConfig();
                 if (config.isEnabled()) {
@@ -108,9 +133,53 @@ public final class WinterCommand implements CommandExecutor, TabCompleter {
                 return true;
 
             default:
-                sender.sendMessage("Usage: /winter <on|off|restore|clean|reload|status>");
+                sender.sendMessage("Usage: /winter <on|off|restore|thaw|clean|reload|status>");
                 return true;
         }
+    }
+
+    private static int[] thawAround(Player player, int radius) {
+        World w = player.getWorld();
+        Location loc = player.getLocation();
+        int px = loc.getBlockX();
+        int pz = loc.getBlockZ();
+        int minY = w.getMinHeight();
+        int maxY = w.getMaxHeight() - 2;
+        int r2 = radius * radius;
+        int snowRemoved = 0;
+        int iceThawed = 0;
+
+        for (int dx = -radius; dx <= radius; dx++) {
+            for (int dz = -radius; dz <= radius; dz++) {
+                if (dx * dx + dz * dz > r2) {
+                    continue;
+                }
+                int x = px + dx;
+                int z = pz + dz;
+                if (!w.isChunkLoaded(x >> 4, z >> 4)) {
+                    continue;
+                }
+                int topY = w.getHighestBlockYAt(x, z);
+                if (topY < minY || topY > maxY) {
+                    continue;
+                }
+                Block above = w.getBlockAt(x, topY + 1, z);
+                if (above.getType() == Material.SNOW) {
+                    above.setType(Material.AIR, false);
+                    snowRemoved++;
+                }
+                Block top = w.getBlockAt(x, topY, z);
+                Material tm = top.getType();
+                if (tm == Material.SNOW) {
+                    top.setType(Material.AIR, false);
+                    snowRemoved++;
+                } else if (tm == Material.ICE) {
+                    top.setType(Material.WATER, false);
+                    iceThawed++;
+                }
+            }
+        }
+        return new int[] { snowRemoved, iceThawed };
     }
 
     @Override
