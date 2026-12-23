@@ -469,18 +469,25 @@ public final class SantaManager {
         Location base = target.getLocation();
         Location spawnLoc = base.clone().add(base.getDirection().multiply(2.8));
         spawnLoc.setY(base.getY());
+        spawnLoc.setYaw(base.getYaw() + 180.0f);
+        spawnLoc.setPitch(0.0f);
 
-        Entity ent = w.spawnEntity(spawnLoc, EntityType.ZOMBIE);
-        if (!(ent instanceof Zombie santa)) {
-            return false;
+        LivingEntity santa = spawnMannequinIfSupported(w, spawnLoc);
+        if (santa == null) {
+            Entity ent = w.spawnEntity(spawnLoc, EntityType.ZOMBIE);
+            if (!(ent instanceof Zombie zombie)) {
+                return false;
+            }
+            zombie.setAdult();
+            santa = zombie;
         }
+
         santa.addScoreboardTag(SANTA_TAG);
         santa.setCustomName("§cДед Мороз");
         santa.setCustomNameVisible(true);
         santa.setAI(false);
         santa.setInvulnerable(true);
         santa.setSilent(true);
-        santa.setAdult();
         santa.setRemoveWhenFarAway(true);
 
         EntityEquipment eq = santa.getEquipment();
@@ -491,6 +498,7 @@ public final class SantaManager {
             eq.setBoots(dyedLeather(Material.LEATHER_BOOTS, Color.WHITE));
         }
 
+        final LivingEntity santaRef = santa;
         playMagicEffect(spawnLoc.clone().add(0, 1.2, 0));
         target.sendMessage("§c[Дед Мороз] §fХо-хо-хо, §e" + target.getName() + "§f! Я принёс тебе зимний подарок!");
         for (ItemStack gift : rollFallbackGifts()) {
@@ -498,12 +506,33 @@ public final class SantaManager {
         }
 
         plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
-            if (!santa.isDead() && santa.isValid()) {
-                playMagicEffect(santa.getLocation().add(0, 1.1, 0));
-                santa.remove();
+            if (!santaRef.isDead() && santaRef.isValid()) {
+                playMagicEffect(santaRef.getLocation().add(0, 1.1, 0));
+                santaRef.remove();
             }
         }, 20L * 45L);
         return true;
+    }
+
+    private LivingEntity spawnMannequinIfSupported(World w, Location loc) {
+        try {
+            EntityType mannequinType = EntityType.valueOf("MANNEQUIN");
+            Entity ent = w.spawnEntity(loc, mannequinType);
+            if (ent instanceof LivingEntity living) {
+                // Disable mannequin gravity/push if method exists
+                try {
+                    living.getClass().getMethod("setImmovable", boolean.class).invoke(living, true);
+                } catch (Throwable ignored) {
+                }
+                return living;
+            }
+            if (ent != null) {
+                ent.remove();
+            }
+        } catch (Throwable ignored) {
+            // Older server (pre-1.21.9 / pre-26.x) without MANNEQUIN entity type
+        }
+        return null;
     }
 
     public List<String> readRecentWishes(int maxLines) {

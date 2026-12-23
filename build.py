@@ -205,6 +205,9 @@ public class Location implements Cloneable {
     public double getY() { return 0; }
     public double getZ() { return 0; }
     public void setY(double y) {}
+    public float getYaw() { return 0; }
+    public void setYaw(float yaw) {}
+    public void setPitch(float pitch) {}
     public int getBlockX() { return 0; }
     public int getBlockY() { return 0; }
     public int getBlockZ() { return 0; }
