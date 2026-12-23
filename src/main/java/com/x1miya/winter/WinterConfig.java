@@ -16,6 +16,8 @@ public final class WinterConfig {
     private volatile boolean convertBiomes = true;
     private volatile String winterBiomeKey = "snowy_taiga";
     private volatile boolean restoreMode = false;
+    private volatile boolean springThaw = true;
+    private volatile int thawChecksPerPlayer = 10;
     private volatile boolean eternalStorm = true;
     private volatile boolean accumulateSnow = true;
     private volatile boolean freezeWater = true;
@@ -55,6 +57,8 @@ public final class WinterConfig {
             ? "snowy_taiga"
             : rawBiome.trim().toLowerCase(Locale.ROOT);
         restoreMode = cfg.getBoolean("restore-mode", false);
+        springThaw = cfg.getBoolean("spring-thaw", true);
+        thawChecksPerPlayer = clamp(cfg.getInt("thaw-checks-per-player", 10), 1, 64);
         eternalStorm = cfg.getBoolean("eternal-storm", true);
         accumulateSnow = cfg.getBoolean("accumulate-snow", true);
         freezeWater = cfg.getBoolean("freeze-water", true);
@@ -93,6 +97,9 @@ public final class WinterConfig {
 
     public boolean isRestoreMode() { return restoreMode; }
     public void setRestoreMode(boolean restoreMode) { this.restoreMode = restoreMode; }
+
+    public boolean isSpringThaw() { return springThaw; }
+    public int getThawChecksPerPlayer() { return thawChecksPerPlayer; }
 
     public boolean isEternalStorm() { return eternalStorm; }
     public boolean isAccumulateSnow() { return accumulateSnow; }

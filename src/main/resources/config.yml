@@ -15,6 +15,10 @@ winter-biome: snowy_taiga
 # Set automatically by /winter restore to revert chunks back to their original biomes on load
 restore-mode: false
 
+# Gradually thaw snow layers (-> air) and surface ice (-> water) around players in non-snowy biomes during restore-mode
+spring-thaw: true
+thaw-checks-per-player: 10
+
 # Keep snowfall active continuously and block weather from clearing
 eternal-storm: true
 

@@ -2,9 +2,12 @@ package com.x1miya.winter;
 
 import java.util.concurrent.ThreadLocalRandom;
 
+import org.bukkit.Keyed;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.World;
+import org.bukkit.block.Biome;
 import org.bukkit.block.Block;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.block.data.Levelled;
@@ -30,18 +33,22 @@ public final class WinterTask implements Runnable {
 
     @Override
     public void run() {
-        if (!config.isEnabled()) {
-            return;
-        }
         tickCounter++;
         ThreadLocalRandom rng = ThreadLocalRandom.current();
 
-        // Refresh eternal snowfall & persist dirty biome backup every ~60s (120 * 10 ticks)
+        // Persist dirty biome backup every ~60s (120 * 10 ticks)
         if (tickCounter % 120 == 0) {
-            if (config.isEternalStorm()) {
+            if (config.isEnabled() && config.isEternalStorm()) {
                 plugin.applyWeatherNow();
             }
             biomeManager.saveBackupIfDirty();
+        }
+
+        if (!config.isEnabled()) {
+            if (config.isRestoreMode() && config.isSpringThaw()) {
+                tickSpringThaw(rng);
+            }
+            return;
         }
 
         boolean doSnow = config.isAccumulateSnow();
@@ -167,6 +174,63 @@ public final class WinterTask implements Runnable {
                 golem.addScoreboardTag(GOLEM_TAG);
             }
         }
+    }
+
+    private void tickSpringThaw(ThreadLocalRandom rng) {
+        int checks = config.getThawChecksPerPlayer();
+        int radius = config.getSnowRadius();
+
+        for (Player p : plugin.getServer().getOnlinePlayers()) {
+            World w = p.getWorld();
+            if (!config.isWorldAllowed(w)) {
+                continue;
+            }
+            Location pl = p.getLocation();
+            int px = pl.getBlockX();
+            int pz = pl.getBlockZ();
+
+            for (int i = 0; i < checks; i++) {
+                int x = px + rng.nextInt(-radius, radius + 1);
+                int z = pz + rng.nextInt(-radius, radius + 1);
+                if (!w.isChunkLoaded(x >> 4, z >> 4)) {
+                    continue;
+                }
+                int topY = w.getHighestBlockYAt(x, z);
+                if (topY < w.getMinHeight() || topY >= w.getMaxHeight() - 2) {
+                    continue;
+                }
+                Block top = w.getBlockAt(x, topY, z);
+                Material tm = top.getType();
+                if (tm != Material.SNOW && tm != Material.ICE) {
+                    continue;
+                }
+                if (isNaturallyColdBiome(w.getBiome(x, topY, z))) {
+                    continue;
+                }
+                if (tm == Material.SNOW) {
+                    top.setType(Material.AIR, false);
+                } else {
+                    // Always convert ice back to water so oceans/rivers never drain
+                    top.setType(Material.WATER, false);
+                }
+            }
+        }
+    }
+
+    private static boolean isNaturallyColdBiome(Biome biome) {
+        if (biome == null) {
+            return false;
+        }
+        NamespacedKey nk = ((Keyed) biome).getKey();
+        if (nk == null) {
+            return false;
+        }
+        String k = nk.getKey();
+        return k.startsWith("snowy_")
+            || k.startsWith("frozen_")
+            || k.equals("ice_spikes")
+            || k.equals("grove")
+            || k.equals("jagged_peaks");
     }
 
     public static boolean isSnowableSurface(Material m) {

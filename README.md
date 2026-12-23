@@ -8,6 +8,7 @@ Turns the Overworld into real vanilla snowfall without client mods or resource p
 
 - **True vanilla snowfall:** Converts loaded Overworld surface biomes (`Y=48..256`) to `snowy_taiga` (configurable), leaving caves untouched.
 - **Reversible biome backup:** Saves all 16 surface biome columns (`4x4` grid) per chunk to `plugins/WinterEvent/biomes_backup.txt` using atomic file writes. Run `/winter restore` when the event ends to bring original biomes back as chunks load.
+- **Gradual spring thaw:** While `restore-mode` is active, `spring-thaw: true` slowly removes snow layers and converts surface `ICE` back into `WATER` (never `AIR`, leaving `PACKED_ICE` and `BLUE_ICE` untouched) around players in non-snowy biomes.
 - **Eternal storm:** Keeps snowfall running continuously and cancels weather-clear events while active.
 - **Snow accumulation & water freezing:** Places snow layers up to `max-snow-layers` and freezes open-sky water source blocks around players. Respects `max-block-light` so lit bases, torches, and lanterns stay clear.
 - **Natural Snow Golems:** Spawns tagged Snow Golems (`x1_winter_golem`) around players with a per-area cap. Clean them up anytime with `/winter clean`.
