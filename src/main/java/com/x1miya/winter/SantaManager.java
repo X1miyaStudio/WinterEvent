@@ -365,24 +365,31 @@ public final class SantaManager {
             String reqBody = "{\"contents\":[{\"role\":\"user\",\"parts\":[{\"text\":"
                 + jsonQuote(systemPrompt + "\n\n" + userPrompt) + "}]}],"
                 + "\"generationConfig\":{\"temperature\":0.7,\"maxOutputTokens\":300,"
-                + "\"responseMimeType\":\"application/json\"}}";
+                + "\"responseMimeType\":\"application/json\","
+                + "\"thinkingConfig\":{\"thinkingBudget\":0}}}";
 
             String url = "https://generativelanguage.googleapis.com/v1beta/models/"
                 + model + ":generateContent?key=" + apiKey;
 
             HttpRequest req = HttpRequest.newBuilder()
                 .uri(URI.create(url))
-                .timeout(Duration.ofSeconds(12))
+                .timeout(Duration.ofSeconds(20))
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(reqBody, StandardCharsets.UTF_8))
                 .build();
 
             HttpResponse<String> resp = null;
             for (int attempt = 0; attempt < 2; attempt++) {
-                resp = httpClient.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
-                int sc = resp.statusCode();
-                if (sc != 503 && sc != 429) {
-                    break;
+                try {
+                    resp = httpClient.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+                    int sc = resp.statusCode();
+                    if (sc != 503 && sc != 429) {
+                        break;
+                    }
+                } catch (IOException timeoutOrIo) {
+                    if (attempt == 1) {
+                        throw timeoutOrIo;
+                    }
                 }
                 if (attempt == 0) {
                     Thread.sleep(700L);
@@ -604,40 +611,39 @@ public final class SantaManager {
     }
 
     private boolean applySantaMannequinStyle(LivingEntity mannequin) {
-        // Hide the default gray "NPC" subtitle below the nameplate
+        // Hide the default gray "NPC" subtitle using the public Mannequin interface
         try {
-            mannequin.getClass().getMethod("setHideDescription", boolean.class).invoke(mannequin, true);
+            Class<?> mqClass = Class.forName("org.bukkit.entity.Mannequin");
+            mqClass.getMethod("setHideDescription", boolean.class).invoke(mannequin, true);
         } catch (Throwable ignored) {
         }
         try {
-            // Paper 1.21.9+ / 26.x ResolvableProfile + ProfileProperty
+            // Paper 1.21.9+ / 26.x: invoke methods on PUBLIC interfaces (not package-private Impl classes!)
+            Class<?> mqClass = Class.forName("org.bukkit.entity.Mannequin");
             Class<?> propClass = Class.forName("com.destroystokyo.paper.profile.ProfileProperty");
             Object prop = propClass.getConstructor(String.class, String.class, String.class)
                 .newInstance("textures", SANTA_TEX_VALUE, SANTA_TEX_SIG);
 
             Class<?> rpClass = Class.forName("io.papermc.paper.datacomponent.item.ResolvableProfile");
+            Class<?> builderClass = Class.forName("io.papermc.paper.datacomponent.item.ResolvableProfile$Builder");
             Object builder = rpClass.getMethod("resolvableProfile").invoke(null);
-            builder.getClass().getMethod("addProperty", propClass).invoke(builder, prop);
-            Object profile = builder.getClass().getMethod("build").invoke(builder);
+            builderClass.getMethod("name", String.class).invoke(builder, "Santa");
+            builderClass.getMethod("addProperty", propClass).invoke(builder, prop);
+            Object profile = builderClass.getMethod("build").invoke(builder);
 
-            mannequin.getClass().getMethod("setProfile", rpClass).invoke(mannequin, profile);
+            mqClass.getMethod("setProfile", rpClass).invoke(mannequin, profile);
             return true;
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            plugin.getLogger().warning("[WinterEvent] Mannequin ResolvableProfile failed: " + t.getMessage());
         }
         try {
-            // Fallback: Bukkit PlayerProfile
-            Object profile = plugin.getServer().getClass()
-                .getMethod("createProfile", UUID.class, String.class)
-                .invoke(plugin.getServer(), UUID.fromString("c7fddb9a-adfd-4be3-b326-d700df252e88"), "Santa");
-            Class<?> propClass = Class.forName("com.destroystokyo.paper.profile.ProfileProperty");
-            Object prop = propClass.getConstructor(String.class, String.class, String.class)
-                .newInstance("textures", SANTA_TEX_VALUE, SANTA_TEX_SIG);
-            profile.getClass().getMethod("setProperty", propClass).invoke(profile, prop);
-            for (var m : mannequin.getClass().getMethods()) {
-                if (m.getName().equals("setProfile") && m.getParameterCount() == 1) {
-                    m.invoke(mannequin, profile);
-                    return true;
-                }
+            // Fallback: vanilla /data merge entity (silent since send_command_feedback is false)
+            String cmd = "data merge entity " + mannequin.getUniqueId()
+                + " {hide_description:1b,profile:{name:\"Santa\",properties:[{name:\"textures\",value:\""
+                + SANTA_TEX_VALUE + "\",signature:\"" + SANTA_TEX_SIG + "\"}]}}";
+            boolean ok = plugin.getServer().dispatchCommand(plugin.getServer().getConsoleSender(), cmd);
+            if (ok) {
+                return true;
             }
         } catch (Throwable ignored) {
         }

@@ -269,9 +269,11 @@ public enum EntityType { SNOW_GOLEM, ZOMBIE, BLOCK_DISPLAY, HORSE }""",
     "org/bukkit/entity/Entity.java": """package org.bukkit.entity;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 import org.bukkit.Location;
 import org.bukkit.World;
 public interface Entity {
+    UUID getUniqueId();
     Location getLocation();
     World getWorld();
     EntityType getType();
@@ -398,6 +400,7 @@ public interface PluginManager {
     "org/bukkit/Server.java": """package org.bukkit;
 import java.util.Collection;
 import java.util.List;
+import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.PluginManager;
 import org.bukkit.scheduler.BukkitScheduler;
@@ -407,6 +410,8 @@ public interface Server {
     Collection<? extends Player> getOnlinePlayers();
     Player getPlayerExact(String name);
     List<World> getWorlds();
+    CommandSender getConsoleSender();
+    boolean dispatchCommand(CommandSender sender, String commandLine);
 }""",
     "org/bukkit/plugin/java/JavaPlugin.java": """package org.bukkit.plugin.java;
 import java.io.File;
