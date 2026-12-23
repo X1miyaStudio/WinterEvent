@@ -311,12 +311,27 @@ public final class WinterTask implements Runnable {
         if (config.isBlizzardSlowness() && leatherPieces < 4 && tickCounter % 4 == 0) {
             p.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 50, 0, true, false, false));
         }
-        // Gentle lateral wind gust push every ~1.5s unless wearing full leather armor or crouching
-        if (config.isBlizzardWindPush() && leatherPieces < 4 && !p.isSneaking() && tickCounter % 3 == 0) {
-            double angle = tickCounter * 0.015;
+        // Dynamic variable-strength wind gusts every ~1s unless wearing full leather armor or crouching
+        if (config.isBlizzardWindPush() && leatherPieces < 4 && !p.isSneaking() && tickCounter % 2 == 0) {
+            ThreadLocalRandom rng = ThreadLocalRandom.current();
+            double angle = tickCounter * 0.015 + rng.nextDouble(-0.28, 0.28);
+            boolean strongGust = rng.nextInt(4) == 0;
+            double strength = strongGust
+                ? rng.nextDouble(0.28, 0.44)
+                : rng.nextDouble(0.11, 0.24);
+            // Each leather armor piece slightly dampens wind push
+            double armorScale = 1.0 - (leatherPieces * 0.16);
+            strength *= armorScale;
+
             Vector vel = p.getVelocity();
-            vel.setX(vel.getX() + Math.cos(angle) * 0.055);
-            vel.setZ(vel.getZ() + Math.sin(angle) * 0.055);
+            vel.setX(vel.getX() + Math.cos(angle) * strength);
+            vel.setZ(vel.getZ() + Math.sin(angle) * strength);
+            if (strongGust) {
+                vel.setY(Math.max(vel.getY(), 0.06));
+                if (config.isBlizzardWindSound()) {
+                    p.playSound(pl, Sound.ITEM_ELYTRA_FLYING, 0.45f, 0.45f + (float) rng.nextDouble(0.0, 0.2));
+                }
+            }
             p.setVelocity(vel);
         }
     }
