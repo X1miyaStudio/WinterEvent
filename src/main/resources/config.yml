@@ -72,10 +72,12 @@ santa:
     - "santa"
   wish-cooldown-hours: 24
   bypass-admin-cooldown: true
+  # Seconds between receiving a wish letter and Santa flying in on his sleigh
+  delivery-delay-seconds: 15
   # Optional Gemini AI to read wishes and choose balanced gifts automatically (keep key private!)
   ai-enabled: false
   gemini-api-key: ""
-  gemini-model: "gemini-2.5-flash"
+  gemini-model: "gemini-3.1-flash-lite"
   max-gift-items: 3
   max-item-amount: 32
   max-rare-amount: 4

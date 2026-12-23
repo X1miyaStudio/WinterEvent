@@ -49,9 +49,10 @@ public final class WinterConfig {
     );
     private volatile int wishCooldownHours = 24;
     private volatile boolean santaBypassAdminCooldown = true;
+    private volatile int santaDeliveryDelaySeconds = 15;
     private volatile boolean santaAiEnabled = false;
     private volatile String geminiApiKey = "";
-    private volatile String geminiModel = "gemini-2.5-flash";
+    private volatile String geminiModel = "gemini-3.1-flash-lite";
     private volatile int santaMaxGiftItems = 3;
     private volatile int santaMaxItemAmount = 32;
     private volatile int santaMaxRareAmount = 4;
@@ -113,11 +114,12 @@ public final class WinterConfig {
         }
         wishCooldownHours = clamp(cfg.getInt("santa.wish-cooldown-hours", 24), 0, 720);
         santaBypassAdminCooldown = cfg.getBoolean("santa.bypass-admin-cooldown", true);
+        santaDeliveryDelaySeconds = clamp(cfg.getInt("santa.delivery-delay-seconds", 15), 0, 600);
         santaAiEnabled = cfg.getBoolean("santa.ai-enabled", false);
         String rawKey = cfg.getString("santa.gemini-api-key", "");
         geminiApiKey = rawKey == null ? "" : rawKey.trim();
-        String rawModel = cfg.getString("santa.gemini-model", "gemini-2.5-flash");
-        geminiModel = (rawModel == null || rawModel.isBlank()) ? "gemini-2.5-flash" : rawModel.trim();
+        String rawModel = cfg.getString("santa.gemini-model", "gemini-3.1-flash-lite");
+        geminiModel = (rawModel == null || rawModel.isBlank()) ? "gemini-3.1-flash-lite" : rawModel.trim();
         santaMaxGiftItems = clamp(cfg.getInt("santa.max-gift-items", 3), 1, 9);
         santaMaxItemAmount = clamp(cfg.getInt("santa.max-item-amount", 32), 1, 64);
         santaMaxRareAmount = clamp(cfg.getInt("santa.max-rare-amount", 4), 1, 16);
@@ -188,6 +190,7 @@ public final class WinterConfig {
     public List<String> getLetterTitles() { return letterTitles; }
     public int getWishCooldownHours() { return wishCooldownHours; }
     public boolean isSantaBypassAdminCooldown() { return santaBypassAdminCooldown; }
+    public int getSantaDeliveryDelaySeconds() { return santaDeliveryDelaySeconds; }
     public boolean isSantaAiEnabled() { return santaAiEnabled; }
     public String getGeminiApiKey() { return geminiApiKey; }
     public String getGeminiModel() { return geminiModel; }

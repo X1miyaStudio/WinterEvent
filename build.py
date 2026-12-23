@@ -115,15 +115,32 @@ public class InventoryCloseEvent {
     public Inventory getInventory() { return null; }
     public InventoryView getView() { return null; }
 }""",
+    "org/joml/Vector3f.java": """package org.joml;
+public class Vector3f {
+    public Vector3f(float x, float y, float z) {}
+}""",
+    "org/joml/AxisAngle4f.java": """package org.joml;
+public class AxisAngle4f {
+    public AxisAngle4f(float angle, float x, float y, float z) {}
+}""",
+    "org/bukkit/util/Transformation.java": """package org.bukkit.util;
+import org.joml.AxisAngle4f;
+import org.joml.Vector3f;
+public class Transformation {
+    public Transformation(Vector3f translation, AxisAngle4f leftRotation, Vector3f scale, AxisAngle4f rightRotation) {}
+}""",
     "org/bukkit/Material.java": """package org.bukkit;
+import org.bukkit.block.data.BlockData;
 public enum Material {
     AIR, CAVE_AIR, VOID_AIR, SNOW, SNOW_BLOCK, POWDER_SNOW, WATER, LAVA, ICE, PACKED_ICE, BLUE_ICE,
     WRITTEN_BOOK, WRITABLE_BOOK, COOKIE, SNOWBALL, IRON_INGOT, FIREWORK_ROCKET, SWEET_BERRIES, DIAMOND,
-    LEATHER_HELMET, LEATHER_CHESTPLATE, LEATHER_LEGGINGS, LEATHER_BOOTS;
+    LEATHER_HELMET, LEATHER_CHESTPLATE, LEATHER_LEGGINGS, LEATHER_BOOTS,
+    GOLD_BLOCK, DARK_OAK_PLANKS, RED_CONCRETE, SPRUCE_PLANKS, LIME_WOOL, LIGHT_BLUE_WOOL, LANTERN;
     public boolean isOccluding() { return false; }
     public boolean isSolid() { return false; }
     public boolean isItem() { return true; }
     public int getMaxStackSize() { return 64; }
+    public BlockData createBlockData() { return null; }
     public static Material matchMaterial(String name) { return null; }
 }""",
     "org/bukkit/GameMode.java": "package org.bukkit; public enum GameMode { SURVIVAL, CREATIVE, ADVENTURE, SPECTATOR }",
@@ -195,17 +212,19 @@ public interface BlockState {
 import org.bukkit.inventory.InventoryHolder;
 public interface Container extends BlockState, InventoryHolder {}""",
     "org/bukkit/Particle.java": """package org.bukkit;
-public enum Particle { SNOWFLAKE, CLOUD, WHITE_SMOKE }""",
+public enum Particle { SNOWFLAKE, CLOUD, WHITE_SMOKE, END_ROD }""",
     "org/bukkit/Location.java": """package org.bukkit;
 import org.bukkit.util.Vector;
 public class Location implements Cloneable {
     public Location(World w, double x, double y, double z) {}
+    public Location(World w, double x, double y, double z, float yaw, float pitch) {}
     public World getWorld() { return null; }
     public double getX() { return 0; }
     public double getY() { return 0; }
     public double getZ() { return 0; }
     public void setY(double y) {}
     public float getYaw() { return 0; }
+    public float getPitch() { return 0; }
     public void setYaw(float yaw) {}
     public void setPitch(float pitch) {}
     public int getBlockX() { return 0; }
@@ -246,7 +265,7 @@ public interface Chunk {
     World getWorld();
 }""",
     "org/bukkit/entity/EntityType.java": """package org.bukkit.entity;
-public enum EntityType { SNOW_GOLEM, ZOMBIE }""",
+public enum EntityType { SNOW_GOLEM, ZOMBIE, BLOCK_DISPLAY, HORSE }""",
     "org/bukkit/entity/Entity.java": """package org.bukkit.entity;
 import java.util.List;
 import java.util.Set;
@@ -263,9 +282,28 @@ public interface Entity {
     void setCustomNameVisible(boolean flag);
     void setInvulnerable(boolean flag);
     void setSilent(boolean flag);
+    void setGravity(boolean gravity);
+    boolean teleport(Location loc);
     boolean isDead();
     boolean isValid();
     void remove();
+}""",
+    "org/bukkit/entity/Display.java": """package org.bukkit.entity;
+import org.bukkit.util.Transformation;
+public interface Display extends Entity {
+    void setTransformation(Transformation transformation);
+    void setTeleportDuration(int duration);
+}""",
+    "org/bukkit/entity/BlockDisplay.java": """package org.bukkit.entity;
+import org.bukkit.block.data.BlockData;
+public interface BlockDisplay extends Display {
+    void setBlock(BlockData block);
+}""",
+    "org/bukkit/entity/Horse.java": """package org.bukkit.entity;
+public interface Horse extends LivingEntity {
+    enum Color { WHITE, CREAMY, CHESTNUT, BROWN, BLACK, GRAY, DARK_BROWN }
+    void setAdult();
+    void setColor(Color color);
 }""",
     "org/bukkit/projectiles/ProjectileSource.java": "package org.bukkit.projectiles; public interface ProjectileSource {}",
     "org/bukkit/entity/Projectile.java": """package org.bukkit.entity;

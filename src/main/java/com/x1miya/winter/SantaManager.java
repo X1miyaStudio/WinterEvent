@@ -81,6 +81,7 @@ public final class SantaManager {
     private final File wishesFile;
     private final HttpClient httpClient;
     private final Map<UUID, Long> lastWishMs = new HashMap<>();
+    private final List<SantaSleighSequence> activeSequences = new ArrayList<>();
 
     public SantaManager(WinterPlugin plugin, WinterConfig config) {
         this.plugin = plugin;
@@ -89,6 +90,14 @@ public final class SantaManager {
         this.httpClient = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(8))
             .build();
+    }
+
+    public void cleanupAllActive() {
+        List<SantaSleighSequence> copy = new ArrayList<>(activeSequences);
+        activeSequences.clear();
+        for (SantaSleighSequence seq : copy) {
+            seq.cleanup();
+        }
     }
 
     public boolean isOnCooldown(Player player) {
@@ -226,7 +235,7 @@ public final class SantaManager {
             // Delay 1.5s so player hears & sees Santa pick up the letter after closing the barrel/chest
             plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
                 playMagicEffect(boxLoc);
-                player.sendMessage("§c[Дед Мороз] §fПисьмо забрал! Читаю твоё пожелание...");
+                player.sendMessage("§c[Дед Мороз] §fПисьмо забрал! Готовлю твой подарок — скоро прилечу на санях...");
                 fulfillWish(player, wishText, targetInv, boxLoc);
             }, 30L);
             return true;
@@ -255,32 +264,83 @@ public final class SantaManager {
         lastWishMs.put(player.getUniqueId(), System.currentTimeMillis());
         appendWishLog(player.getName(), source, clean);
         notifyAdmins("§c[Письмо Деду Морозу] §e" + player.getName() + "§7: §f" + clean);
-        player.sendMessage("§c[Дед Мороз] §fПисьмо получил! Читаю твоё пожелание...");
+        player.sendMessage("§c[Дед Мороз] §fПисьмо получил! Готовлю твой подарок — скоро прилечу на санях...");
         playMagicEffect(player.getLocation().add(0, 1.2, 0));
-        fulfillWish(player, clean, null, player.getLocation());
+        fulfillWish(player, clean, null, null);
     }
 
-    private void fulfillWish(Player player, String wishText, Inventory containerInv, Location fxLoc) {
+    private void fulfillWish(Player player, String wishText, Inventory containerInv, Location boxLoc) {
+        final long startMs = System.currentTimeMillis();
+        final long targetDelayMs = config.getSantaDeliveryDelaySeconds() * 1000L;
         String apiKey = config.getGeminiApiKey();
+
         if (!config.isSantaAiEnabled() || apiKey == null || apiKey.isBlank()) {
-            deliverGift(player, containerInv, fxLoc,
+            scheduleSleighDelivery(
+                player, containerInv, boxLoc, targetDelayMs,
                 "Хо-хо-хо! Получил твоё письмо! Держи зимний подарок от меня.",
-                rollFallbackGifts());
+                rollFallbackGifts()
+            );
             return;
         }
 
         plugin.getServer().getScheduler().runTaskAsynchronously(plugin, () -> {
             WishDecision decision = callGeminiAi(player.getName(), wishText, apiKey);
+            long elapsed = System.currentTimeMillis() - startMs;
+            long remainingMs = Math.max(0L, targetDelayMs - elapsed);
             plugin.getServer().getScheduler().runTask(plugin, () -> {
                 if (decision == null) {
-                    deliverGift(player, containerInv, fxLoc,
+                    scheduleSleighDelivery(
+                        player, containerInv, boxLoc, remainingMs,
                         "Хо-хо-хо! Вьюга заглушила радио на Северном полюсе, так что держи мой фирменный подарок!",
-                        rollFallbackGifts());
+                        rollFallbackGifts()
+                    );
                 } else {
-                    deliverGift(player, containerInv, fxLoc, decision.reply, decision.items);
+                    scheduleSleighDelivery(player, containerInv, boxLoc, remainingMs, decision.reply, decision.items);
                 }
             });
         });
+    }
+
+    private void scheduleSleighDelivery(
+        Player player,
+        Inventory containerInv,
+        Location boxLoc,
+        long delayMs,
+        String reply,
+        List<ItemStack> gifts
+    ) {
+        long delayTicks = Math.max(1L, delayMs / 50L);
+        plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
+            if (!player.isOnline() && containerInv == null) {
+                return;
+            }
+            launchSleighSequence(player, containerInv, boxLoc, reply, gifts);
+        }, delayTicks);
+    }
+
+    private boolean launchSleighSequence(
+        Player player,
+        Inventory containerInv,
+        Location boxLoc,
+        String reply,
+        List<ItemStack> gifts
+    ) {
+        final SantaSleighSequence[] holder = new SantaSleighSequence[1];
+        SantaSleighSequence seq = new SantaSleighSequence(
+            plugin,
+            this,
+            player,
+            boxLoc,
+            () -> deliverGift(player, containerInv, boxLoc, reply, gifts),
+            () -> activeSequences.remove(holder[0])
+        );
+        holder[0] = seq;
+        if (seq.start()) {
+            activeSequences.add(seq);
+            return true;
+        }
+        deliverGift(player, containerInv, boxLoc, reply, gifts);
+        return false;
     }
 
     private WishDecision callGeminiAi(String playerName, String wishText, String apiKey) {
@@ -480,19 +540,22 @@ public final class SantaManager {
         if (target == null || !target.isOnline()) {
             return false;
         }
-        World w = target.getWorld();
-        Location base = target.getLocation();
-        Location spawnLoc = base.clone().add(base.getDirection().multiply(2.8));
-        spawnLoc.setY(base.getY());
-        spawnLoc.setYaw(base.getYaw() + 180.0f);
-        spawnLoc.setPitch(0.0f);
+        return launchSleighSequence(
+            target,
+            null,
+            null,
+            "Хо-хо-хо, §e" + target.getName() + "§f! Я прилетел с зимним подарком!",
+            rollFallbackGifts()
+        );
+    }
 
+    public LivingEntity spawnSantaEntity(World w, Location spawnLoc) {
         LivingEntity santa = spawnMannequinIfSupported(w, spawnLoc);
         boolean isMannequin = (santa != null);
         if (santa == null) {
             Entity ent = w.spawnEntity(spawnLoc, EntityType.ZOMBIE);
             if (!(ent instanceof Zombie zombie)) {
-                return false;
+                return null;
             }
             zombie.setAdult();
             santa = zombie;
@@ -502,6 +565,7 @@ public final class SantaManager {
         santa.setCustomName("§cДед Мороз");
         santa.setCustomNameVisible(true);
         santa.setAI(false);
+        santa.setGravity(false);
         santa.setInvulnerable(true);
         santa.setSilent(true);
         santa.setRemoveWhenFarAway(true);
@@ -516,21 +580,7 @@ public final class SantaManager {
                 eq.setBoots(dyedLeather(Material.LEATHER_BOOTS, Color.WHITE));
             }
         }
-
-        final LivingEntity santaRef = santa;
-        playMagicEffect(spawnLoc.clone().add(0, 1.2, 0));
-        target.sendMessage("§c[Дед Мороз] §fХо-хо-хо, §e" + target.getName() + "§f! Я принёс тебе зимний подарок!");
-        for (ItemStack gift : rollFallbackGifts()) {
-            giveOrDrop(target, gift);
-        }
-
-        plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
-            if (!santaRef.isDead() && santaRef.isValid()) {
-                playMagicEffect(santaRef.getLocation().add(0, 1.1, 0));
-                santaRef.remove();
-            }
-        }, 20L * 45L);
-        return true;
+        return santa;
     }
 
     private LivingEntity spawnMannequinIfSupported(World w, Location loc) {

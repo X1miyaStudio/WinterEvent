@@ -68,6 +68,9 @@ public final class WinterPlugin extends JavaPlugin {
             loopTask.cancel();
             loopTask = null;
         }
+        if (santaManager != null) {
+            santaManager.cleanupAllActive();
+        }
         if (biomeManager != null) {
             biomeManager.saveBackupIfDirty();
         }
