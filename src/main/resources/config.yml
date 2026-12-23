@@ -63,12 +63,16 @@ santa:
   enabled: true
   # Titles matched (case-insensitive) on the book title, item name, first line of page 1, OR container name
   letter-titles:
-    - "письмо деду морозу"
+    - "письмо деду"
     - "деду морозу"
-    - "почта деда мороза"
-    - "лист діду морозу"
+    - "деду мор"
+    - "дед мороз"
+    - "письмо санте"
+    - "почта деда"
+    - "лист діду"
     - "діду морозу"
-    - "letter to santa"
+    - "дід мороз"
+    - "санта"
     - "santa"
   wish-cooldown-hours: 24
   bypass-admin-cooldown: true

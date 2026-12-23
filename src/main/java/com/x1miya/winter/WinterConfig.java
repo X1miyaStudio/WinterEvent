@@ -44,8 +44,8 @@ public final class WinterConfig {
     private volatile boolean snowballParticles = true;
     private volatile boolean santaEnabled = true;
     private volatile List<String> letterTitles = List.of(
-        "письмо деду морозу", "деду морозу", "почта деда мороза",
-        "лист діду морозу", "діду морозу", "letter to santa", "santa"
+        "письмо деду", "деду морозу", "деду мор", "дед мороз", "письмо санте",
+        "почта деда", "лист діду", "діду морозу", "дід мороз", "санта", "santa"
     );
     private volatile int wishCooldownHours = 24;
     private volatile boolean santaBypassAdminCooldown = true;
