@@ -105,7 +105,7 @@ public final class Color {
     public static final Color WHITE = null;
 }""",
     "org/bukkit/Sound.java": """package org.bukkit;
-public enum Sound { BLOCK_NOTE_BLOCK_CHIME }""",
+public enum Sound { BLOCK_NOTE_BLOCK_CHIME, ITEM_ELYTRA_FLYING }""",
     "org/bukkit/event/inventory/InventoryCloseEvent.java": """package org.bukkit.event.inventory;
 import org.bukkit.entity.HumanEntity;
 import org.bukkit.inventory.Inventory;
@@ -149,6 +149,9 @@ public class Vector {
     public double getX() { return 0; }
     public double getY() { return 0; }
     public double getZ() { return 0; }
+    public Vector setX(double x) { return this; }
+    public Vector setY(double y) { return this; }
+    public Vector setZ(double z) { return this; }
     public Vector multiply(double m) { return this; }
 }""",
     "org/bukkit/inventory/meta/ItemMeta.java": """package org.bukkit.inventory.meta;
@@ -298,6 +301,8 @@ public interface Entity {
     void setInvulnerable(boolean flag);
     void setSilent(boolean flag);
     void setGravity(boolean gravity);
+    org.bukkit.util.Vector getVelocity();
+    void setVelocity(org.bukkit.util.Vector velocity);
     boolean teleport(Location loc);
     List<Entity> getPassengers();
     boolean addPassenger(Entity passenger);
@@ -368,6 +373,8 @@ public interface Player extends HumanEntity, CommandSender {
     PlayerInventory getInventory();
     int getFreezeTicks();
     void setFreezeTicks(int ticks);
+    boolean isSneaking();
+    void playSound(Location loc, org.bukkit.Sound sound, float volume, float pitch);
     void spawnParticle(org.bukkit.Particle p, double x, double y, double z, int count, double ox, double oy, double oz, double extra);
 }""",
     "org/bukkit/World.java": """package org.bukkit;

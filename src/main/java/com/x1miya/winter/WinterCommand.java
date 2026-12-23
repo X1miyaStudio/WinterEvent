@@ -20,19 +20,27 @@ import org.bukkit.entity.Player;
 public final class WinterCommand implements CommandExecutor, TabCompleter {
 
     private static final List<String> SUBCOMMANDS = Arrays.asList(
-        "on", "off", "restore", "thaw", "santa", "wishes", "clean", "reload", "status"
+        "on", "off", "restore", "thaw", "blizzard", "santa", "wishes", "clean", "reload", "status"
     );
 
     private final WinterPlugin plugin;
     private final WinterConfig config;
     private final BiomeManager biomeManager;
     private final SantaManager santaManager;
+    private final WinterTask winterTask;
 
-    public WinterCommand(WinterPlugin plugin, WinterConfig config, BiomeManager biomeManager, SantaManager santaManager) {
+    public WinterCommand(
+        WinterPlugin plugin,
+        WinterConfig config,
+        BiomeManager biomeManager,
+        SantaManager santaManager,
+        WinterTask winterTask
+    ) {
         this.plugin = plugin;
         this.config = config;
         this.biomeManager = biomeManager;
         this.santaManager = santaManager;
+        this.winterTask = winterTask;
     }
 
     @Override
@@ -48,6 +56,7 @@ public final class WinterCommand implements CommandExecutor, TabCompleter {
                 + ", snow=" + config.isAccumulateSnow()
                 + ", ice=" + config.isFreezeWater()
                 + ", cycle=" + config.isWeatherCycle()
+                + ", blizzard=" + winterTask.isBlizzardActive()
                 + ", freeze=" + config.isFreezeMechanic()
                 + ", snowmen=" + config.isSpawnSnowmen()
                 + ", dmg=" + config.getPlayerSnowballDamage()
@@ -90,6 +99,29 @@ public final class WinterCommand implements CommandExecutor, TabCompleter {
                 sender.sendMessage("[WinterEvent] Spring restore active (" + restored
                     + " loaded chunks restored, " + biomeManager.getBackedUpChunkCount()
                     + " remaining on future load).");
+                return true;
+
+            case "blizzard":
+                if (args.length >= 2 && args[1].equalsIgnoreCase("off")) {
+                    winterTask.stopBlizzard(true);
+                    sender.sendMessage("[WinterEvent] Blizzard stopped.");
+                    return true;
+                }
+                int mins = config.getBlizzardDurationMinutes();
+                if (args.length >= 2 && !args[1].equalsIgnoreCase("on")) {
+                    try {
+                        mins = Math.max(1, Math.min(60, Integer.parseInt(args[1])));
+                    } catch (NumberFormatException ignored) {
+                        sender.sendMessage("[WinterEvent] Usage: /winter blizzard [on|off|minutes]");
+                        return true;
+                    }
+                }
+                if (!config.isEnabled()) {
+                    sender.sendMessage("[WinterEvent] Enable winter first with /winter on.");
+                    return true;
+                }
+                winterTask.startBlizzard(mins);
+                sender.sendMessage("[WinterEvent] Blizzard started for " + mins + " min.");
                 return true;
 
             case "santa":
@@ -169,7 +201,7 @@ public final class WinterCommand implements CommandExecutor, TabCompleter {
                 return true;
 
             default:
-                sender.sendMessage("Usage: /winter <on|off|restore|thaw|santa|wishes|clean|reload|status>");
+                sender.sendMessage("Usage: /winter <on|off|restore|thaw|blizzard|santa|wishes|clean|reload|status>");
                 return true;
         }
     }

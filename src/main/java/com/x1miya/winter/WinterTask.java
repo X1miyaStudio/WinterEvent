@@ -8,6 +8,7 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Particle;
+import org.bukkit.Sound;
 import org.bukkit.World;
 import org.bukkit.block.Biome;
 import org.bukkit.block.Block;
@@ -20,6 +21,8 @@ import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.potion.PotionEffectType;
 import org.bukkit.util.Vector;
 
 public final class WinterTask implements Runnable {
@@ -34,6 +37,46 @@ public final class WinterTask implements Runnable {
     private int weatherCycleTicks = 0;
     private boolean cycleStorming = false;
     private boolean cycleInitialized = false;
+    private boolean blizzardActive = false;
+    private int blizzardRemainingTicks = 0;
+
+    public boolean isBlizzardActive() {
+        return blizzardActive;
+    }
+
+    public void startBlizzard(int durationMinutes) {
+        int mins = Math.max(1, Math.min(60, durationMinutes));
+        blizzardActive = true;
+        blizzardRemainingTicks = mins * 60 * 20;
+        cycleStorming = true;
+        weatherCycleTicks = 0;
+        for (World w : plugin.getServer().getWorlds()) {
+            if (config.isWorldAllowed(w)) {
+                w.setStorm(true);
+                w.setWeatherDuration(blizzardRemainingTicks + 400);
+                for (Player p : w.getPlayers()) {
+                    p.sendMessage("§b[Зима] §fПоднимается сильная метель! Ищите укрытие или разведите костёр.");
+                }
+            }
+        }
+    }
+
+    public void stopBlizzard(boolean announce) {
+        if (!blizzardActive) {
+            return;
+        }
+        blizzardActive = false;
+        blizzardRemainingTicks = 0;
+        if (announce) {
+            for (World w : plugin.getServer().getWorlds()) {
+                if (config.isWorldAllowed(w)) {
+                    for (Player p : w.getPlayers()) {
+                        p.sendMessage("§b[Зима] §7Буря утихает...");
+                    }
+                }
+            }
+        }
+    }
 
     public WinterTask(WinterPlugin plugin, WinterConfig config, BiomeManager biomeManager, SantaManager santaManager) {
         this.plugin = plugin;
@@ -61,15 +104,26 @@ public final class WinterTask implements Runnable {
         }
 
         if (!config.isEnabled()) {
+            if (blizzardActive) {
+                stopBlizzard(false);
+            }
             if (config.isRestoreMode() && config.isSpringThaw()) {
                 tickSpringThaw(rng);
             }
             return;
         }
 
+        // Tick active Blizzard timer
+        if (blizzardActive) {
+            blizzardRemainingTicks -= 10;
+            if (blizzardRemainingTicks <= 0) {
+                stopBlizzard(true);
+            }
+        }
+
         // Automatic periodic storm/clear cycle when eternal-storm is disabled
-        if (!config.isEternalStorm() && config.isWeatherCycle()) {
-            tickWeatherCycle();
+        if (!blizzardActive && !config.isEternalStorm() && config.isWeatherCycle()) {
+            tickWeatherCycle(rng);
         }
 
         boolean doSnow = config.isAccumulateSnow();
@@ -78,8 +132,10 @@ public final class WinterTask implements Runnable {
         boolean doFreeze = config.isFreezeMechanic() && (tickCounter % 2 == 0);
         boolean doBreath = config.isBreathVapor() && (tickCounter % 5 == 0);
         boolean doWind = config.isBlizzardWind();
+        boolean inBlizzard = blizzardActive;
         int maxLight = config.getMaxBlockLight();
-        int checks = config.getSnowChecksPerPlayer();
+        int baseChecks = config.getSnowChecksPerPlayer();
+        int checks = inBlizzard ? Math.min(64, baseChecks * config.getBlizzardSnowMultiplier()) : baseChecks;
         int radius = config.getSnowRadius();
 
         for (Player p : plugin.getServer().getOnlinePlayers()) {
@@ -161,21 +217,24 @@ public final class WinterTask implements Runnable {
                 trySpawnSnowGolem(w, p, px, pz, rng);
             }
 
-            // 3. Frost vignette / warming, breath vapor, and blizzard wind gusts
+            // 3. Frost vignette / warming, breath vapor, blizzard wind gusts & storm effects
             boolean openSky = isOutdoors(w, px, pl.getBlockY(), pz);
             if (doFreeze) {
-                tickPlayerFreeze(w, p, openSky, snowing);
+                tickPlayerFreeze(w, p, openSky, snowing, inBlizzard);
             }
             if (doBreath && openSky && rng.nextInt(10) < 6) {
                 spawnBreathVapor(p);
             }
-            if (doWind && snowing && openSky) {
-                spawnWindGust(p, pl, rng);
+            if (snowing && openSky && (doWind || inBlizzard)) {
+                spawnWindGust(p, pl, rng, inBlizzard);
+            }
+            if (inBlizzard && snowing && openSky) {
+                tickBlizzardEffects(w, p, pl);
             }
         }
     }
 
-    private void tickWeatherCycle() {
+    private void tickWeatherCycle(ThreadLocalRandom rng) {
         if (!cycleInitialized) {
             cycleInitialized = true;
             for (World w : plugin.getServer().getWorlds()) {
@@ -192,6 +251,10 @@ public final class WinterTask implements Runnable {
         if (weatherCycleTicks >= targetTicks) {
             weatherCycleTicks = 0;
             cycleStorming = !cycleStorming;
+            if (cycleStorming && config.isBlizzardEnabled() && rng.nextDouble() < config.getBlizzardChance()) {
+                startBlizzard(config.getBlizzardDurationMinutes());
+                return;
+            }
             int nextDuration = (cycleStorming ? config.getStormMinutes() : config.getClearMinutes()) * 60 * 20 + 200;
             for (World w : plugin.getServer().getWorlds()) {
                 if (config.isWorldAllowed(w)) {
@@ -210,7 +273,7 @@ public final class WinterTask implements Runnable {
         return y >= topY - 1;
     }
 
-    private void tickPlayerFreeze(World w, Player p, boolean openSky, boolean snowing) {
+    private void tickPlayerFreeze(World w, Player p, boolean openSky, boolean snowing, boolean inBlizzard) {
         GameMode gm = p.getGameMode();
         if (gm == GameMode.CREATIVE || gm == GameMode.SPECTATOR) {
             if (p.getFreezeTicks() > 0) {
@@ -231,10 +294,36 @@ public final class WinterTask implements Runnable {
             }
             return;
         }
-        int cap = config.isFreezeDamage() ? 160 : 130;
-        int gain = Math.max(1, 5 - leatherPieces);
+        boolean allowDamage = config.isFreezeDamage() || (inBlizzard && config.isBlizzardFreezeDamage());
+        int cap = allowDamage ? 160 : 130;
+        int baseGain = Math.max(1, 5 - leatherPieces);
+        int gain = inBlizzard ? baseGain * 2 : baseGain;
         if (current < cap) {
             p.setFreezeTicks(Math.min(cap, current + gain));
+        }
+    }
+
+    private void tickBlizzardEffects(World w, Player p, Location pl) {
+        GameMode gm = p.getGameMode();
+        if (gm == GameMode.CREATIVE || gm == GameMode.SPECTATOR) {
+            return;
+        }
+        int leatherPieces = countLeatherArmor(p.getInventory());
+        // Howling wind audio every ~2.5s outdoors
+        if (config.isBlizzardWindSound() && tickCounter % 5 == 0) {
+            p.playSound(pl, Sound.ITEM_ELYTRA_FLYING, 0.25f, 0.55f);
+        }
+        // Mild slowness in gale unless wearing full leather armor
+        if (config.isBlizzardSlowness() && leatherPieces < 4 && tickCounter % 4 == 0) {
+            p.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 50, 0, true, false, false));
+        }
+        // Gentle lateral wind gust push every ~1.5s unless wearing full leather armor or crouching
+        if (config.isBlizzardWindPush() && leatherPieces < 4 && !p.isSneaking() && tickCounter % 3 == 0) {
+            double angle = tickCounter * 0.015;
+            Vector vel = p.getVelocity();
+            vel.setX(vel.getX() + Math.cos(angle) * 0.055);
+            vel.setZ(vel.getZ() + Math.sin(angle) * 0.055);
+            p.setVelocity(vel);
         }
     }
 
@@ -288,15 +377,26 @@ public final class WinterTask implements Runnable {
         }
     }
 
-    private void spawnWindGust(Player p, Location pl, ThreadLocalRandom rng) {
+    private void spawnWindGust(Player p, Location pl, ThreadLocalRandom rng, boolean inBlizzard) {
         double angle = (tickCounter * 0.015);
-        double windX = Math.cos(angle) * 0.12;
-        double windZ = Math.sin(angle) * 0.12;
-        for (int i = 0; i < 4; i++) {
-            double x = pl.getX() + rng.nextDouble(-7.0, 7.0);
-            double y = pl.getY() + rng.nextDouble(0.5, 4.5);
-            double z = pl.getZ() + rng.nextDouble(-7.0, 7.0);
-            p.spawnParticle(Particle.SNOWFLAKE, x, y, z, 1, windX, -0.05, windZ, 0.05);
+        double speed = inBlizzard ? 0.32 : 0.12;
+        double windX = Math.cos(angle) * speed;
+        double windZ = Math.sin(angle) * speed;
+        int flakes = inBlizzard ? 14 : 4;
+        for (int i = 0; i < flakes; i++) {
+            double x = pl.getX() + rng.nextDouble(-8.0, 8.0);
+            double y = pl.getY() + rng.nextDouble(0.4, 4.8);
+            double z = pl.getZ() + rng.nextDouble(-8.0, 8.0);
+            p.spawnParticle(Particle.SNOWFLAKE, x, y, z, 0, windX, inBlizzard ? -0.08 : -0.05, windZ, 1.0);
+        }
+        if (inBlizzard) {
+            // Sweeping white-out snow mist curtain
+            for (int i = 0; i < 6; i++) {
+                double x = pl.getX() + rng.nextDouble(-6.5, 6.5);
+                double y = pl.getY() + rng.nextDouble(0.5, 3.8);
+                double z = pl.getZ() + rng.nextDouble(-6.5, 6.5);
+                p.spawnParticle(Particle.WHITE_SMOKE, x, y, z, 0, windX * 0.9, -0.02, windZ * 0.9, 1.0);
+            }
         }
     }
 

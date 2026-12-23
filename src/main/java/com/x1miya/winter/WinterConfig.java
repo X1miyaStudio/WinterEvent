@@ -22,6 +22,14 @@ public final class WinterConfig {
     private volatile boolean weatherCycle = true;
     private volatile int stormMinutes = 8;
     private volatile int clearMinutes = 16;
+    private volatile boolean blizzardEnabled = true;
+    private volatile double blizzardChance = 0.30;
+    private volatile int blizzardDurationMinutes = 4;
+    private volatile int blizzardSnowMultiplier = 2;
+    private volatile boolean blizzardWindPush = true;
+    private volatile boolean blizzardSlowness = true;
+    private volatile boolean blizzardFreezeDamage = false;
+    private volatile boolean blizzardWindSound = true;
     private volatile boolean freezeMechanic = true;
     private volatile boolean freezeDamage = false;
     private volatile int freezeHeatLight = 10;
@@ -89,6 +97,14 @@ public final class WinterConfig {
         weatherCycle = cfg.getBoolean("weather-cycle", true);
         stormMinutes = clamp(cfg.getInt("storm-minutes", 8), 1, 120);
         clearMinutes = clamp(cfg.getInt("clear-minutes", 16), 1, 120);
+        blizzardEnabled = cfg.getBoolean("blizzard.enabled", true);
+        blizzardChance = Math.max(0.0, Math.min(1.0, cfg.getDouble("blizzard.chance", 0.30)));
+        blizzardDurationMinutes = clamp(cfg.getInt("blizzard.duration-minutes", 4), 1, 60);
+        blizzardSnowMultiplier = clamp(cfg.getInt("blizzard.snow-multiplier", 2), 1, 4);
+        blizzardWindPush = cfg.getBoolean("blizzard.wind-push", true);
+        blizzardSlowness = cfg.getBoolean("blizzard.slowness", true);
+        blizzardFreezeDamage = cfg.getBoolean("blizzard.freeze-damage", false);
+        blizzardWindSound = cfg.getBoolean("blizzard.wind-sound", true);
         freezeMechanic = cfg.getBoolean("freeze-mechanic", true);
         freezeDamage = cfg.getBoolean("freeze-damage", false);
         freezeHeatLight = clamp(cfg.getInt("freeze-heat-light", 10), 1, 15);
@@ -171,6 +187,14 @@ public final class WinterConfig {
     public boolean isWeatherCycle() { return weatherCycle; }
     public int getStormMinutes() { return stormMinutes; }
     public int getClearMinutes() { return clearMinutes; }
+    public boolean isBlizzardEnabled() { return blizzardEnabled; }
+    public double getBlizzardChance() { return blizzardChance; }
+    public int getBlizzardDurationMinutes() { return blizzardDurationMinutes; }
+    public int getBlizzardSnowMultiplier() { return blizzardSnowMultiplier; }
+    public boolean isBlizzardWindPush() { return blizzardWindPush; }
+    public boolean isBlizzardSlowness() { return blizzardSlowness; }
+    public boolean isBlizzardFreezeDamage() { return blizzardFreezeDamage; }
+    public boolean isBlizzardWindSound() { return blizzardWindSound; }
     public boolean isFreezeMechanic() { return freezeMechanic; }
     public boolean isFreezeDamage() { return freezeDamage; }
     public int getFreezeHeatLight() { return freezeHeatLight; }

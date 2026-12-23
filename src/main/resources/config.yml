@@ -27,6 +27,17 @@ weather-cycle: true
 storm-minutes: 8
 clear-minutes: 16
 
+# Intense Blizzard subtype (can trigger randomly during snowfall or via /winter blizzard)
+blizzard:
+  enabled: true
+  chance: 0.30
+  duration-minutes: 4
+  snow-multiplier: 2
+  wind-push: true
+  slowness: true
+  freeze-damage: false
+  wind-sound: true
+
 # Frost vignette when standing outdoors during snowfall; warm up near light/fire, indoors, or in leather armor
 freeze-mechanic: true
 freeze-damage: false
