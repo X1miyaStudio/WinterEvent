@@ -195,7 +195,7 @@ public interface BlockState {
 import org.bukkit.inventory.InventoryHolder;
 public interface Container extends BlockState, InventoryHolder {}""",
     "org/bukkit/Particle.java": """package org.bukkit;
-public enum Particle { SNOWFLAKE, CLOUD }""",
+public enum Particle { SNOWFLAKE, CLOUD, WHITE_SMOKE }""",
     "org/bukkit/Location.java": """package org.bukkit;
 import org.bukkit.util.Vector;
 public class Location implements Cloneable {

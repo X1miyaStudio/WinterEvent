@@ -247,13 +247,37 @@ public final class WinterTask implements Runnable {
         return count;
     }
 
-    private static void spawnBreathVapor(Player p) {
+    private void spawnBreathVapor(Player p) {
+        World w = p.getWorld();
         Location eye = p.getEyeLocation();
-        Vector dir = eye.getDirection();
-        double x = eye.getX() + dir.getX() * 0.42;
-        double y = eye.getY() - 0.14 + dir.getY() * 0.35;
-        double z = eye.getZ() + dir.getZ() * 0.42;
-        p.spawnParticle(Particle.CLOUD, x, y, z, 1, 0.04, 0.02, 0.04, 0.008);
+        double yawRad = Math.toRadians(eye.getYaw());
+        double fx = -Math.sin(yawRad);
+        double fz = Math.cos(yawRad);
+
+        // Soft 3-puff staggered exhale using tiny directional WHITE_SMOKE (count=0 uses ox/oy/oz as velocity)
+        for (int step = 0; step < 3; step++) {
+            final long delay = step * 2L;
+            plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
+                if (!p.isOnline()) {
+                    return;
+                }
+                ThreadLocalRandom r = ThreadLocalRandom.current();
+                Location cur = p.getEyeLocation();
+                double cyaw = Math.toRadians(cur.getYaw());
+                double cfx = -Math.sin(cyaw);
+                double cfz = Math.cos(cyaw);
+
+                double x = cur.getX() + cfx * 0.34 + r.nextDouble(-0.04, 0.04);
+                double y = cur.getY() - 0.16 + r.nextDouble(-0.02, 0.02);
+                double z = cur.getZ() + cfz * 0.34 + r.nextDouble(-0.04, 0.04);
+
+                double vx = cfx * 0.045 + r.nextDouble(-0.008, 0.008);
+                double vy = 0.014 + r.nextDouble(0.0, 0.008);
+                double vz = cfz * 0.045 + r.nextDouble(-0.008, 0.008);
+
+                w.spawnParticle(Particle.WHITE_SMOKE, x, y, z, 0, vx, vy, vz, 1.0);
+            }, delay);
+        }
     }
 
     private void spawnWindGust(Player p, Location pl, ThreadLocalRandom rng) {
