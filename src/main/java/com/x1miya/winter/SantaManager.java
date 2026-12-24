@@ -299,7 +299,7 @@ public final class SantaManager {
             final Inventory targetInv = inv;
             recordCooldown(player);
             appendWishLog(player.getName(), "container", wishText);
-            notifyAdmins(WinterMessages.adminLetterNotify(config, player.getName(), wishText));
+            notifyAdmins(WinterMessages.adminLetterNotify(config, player.getName(), wishText), player);
 
             // Delay 1.5s so player hears & sees Santa pick up the letter after closing the barrel/chest
             plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
@@ -331,7 +331,7 @@ public final class SantaManager {
         }
         recordCooldown(player);
         appendWishLog(player.getName(), source, clean);
-        notifyAdmins(WinterMessages.adminLetterNotify(config, player.getName(), clean));
+        notifyAdmins(WinterMessages.adminLetterNotify(config, player.getName(), clean), player);
         player.sendMessage(buildPickupNotice(player.getWorld(), false));
         playMagicEffect(player.getLocation().add(0, 1.2, 0));
         fulfillWish(player, clean, null, null);
@@ -647,7 +647,7 @@ public final class SantaManager {
         }
         String giftSummary = formatGiftSummary(gifts);
         appendWishLog("SANTA -> " + player.getName(), "gift", reply + " | " + giftSummary);
-        notifyAdmins(WinterMessages.adminGiftNotify(config, player.getName(), reply, giftSummary));
+        notifyAdmins(WinterMessages.adminGiftNotify(config, player.getName(), reply, giftSummary), player);
     }
 
     private static String formatGiftSummary(List<ItemStack> gifts) {
@@ -867,8 +867,11 @@ public final class SantaManager {
         }
     }
 
-    private void notifyAdmins(String msg) {
+    private void notifyAdmins(String msg, Player exclude) {
         for (Player p : plugin.getServer().getOnlinePlayers()) {
+            if (exclude != null && p.getUniqueId().equals(exclude.getUniqueId())) {
+                continue;
+            }
             if (p.isOp() || p.hasPermission("winterevent.admin")) {
                 p.sendMessage(msg);
             }

@@ -114,11 +114,9 @@ public final class SantaSleighSequence {
         this.world = focus.getWorld();
         this.landLoc = findSafeLandingSpot(focus);
 
-        double dx = focus.getX() - landLoc.getX();
-        double dz = focus.getZ() - landLoc.getZ();
-        double len = Math.hypot(dx, dz);
-        double dirX = (len > 0.1) ? (-dz / len) : 1.0;
-        double dirZ = (len > 0.1) ? (dx / len) : 0.0;
+        double[] dir = chooseClearFlightDir(landLoc, focus);
+        double dirX = dir[0];
+        double dirZ = dir[1];
         this.flightYaw = (float) Math.toDegrees(Math.atan2(-dirX, dirZ));
 
         this.flightStart = new Location(
@@ -574,32 +572,135 @@ public final class SantaSleighSequence {
 
     private Location findSafeLandingSpot(Location focus) {
         World w = focus.getWorld();
-        ThreadLocalRandom rng = ThreadLocalRandom.current();
-        double baseAngle = rng.nextDouble(0.0, Math.PI * 2.0);
-        for (int i = 0; i < 12; i++) {
-            double ang = baseAngle + (i * Math.PI / 6.0);
-            int lx = focus.getBlockX() + (int) Math.round(Math.cos(ang) * 8.0);
-            int lz = focus.getBlockZ() + (int) Math.round(Math.sin(ang) * 8.0);
-            if (!w.isChunkLoaded(lx >> 4, lz >> 4)) {
-                continue;
+        int focusY = focus.getBlockY();
+        Location bestLoc = null;
+        int bestScore = Integer.MAX_VALUE;
+        double baseAngle = ThreadLocalRandom.current().nextDouble(0.0, Math.PI * 2.0);
+
+        double[] radii = {7.0, 9.0, 11.0, 5.5};
+        for (double r : radii) {
+            for (int i = 0; i < 16; i++) {
+                double ang = baseAngle + (i * Math.PI / 8.0);
+                int lx = focus.getBlockX() + (int) Math.round(Math.cos(ang) * r);
+                int lz = focus.getBlockZ() + (int) Math.round(Math.sin(ang) * r);
+                if (!w.isChunkLoaded(lx >> 4, lz >> 4)) {
+                    continue;
+                }
+                int gy = findGroundYNear(w, lx, lz, focusY, 4);
+                if (gy == Integer.MIN_VALUE) {
+                    continue;
+                }
+                int score = scoreLandingPad(w, lx, gy, lz, focusY);
+                if (score < bestScore) {
+                    bestScore = score;
+                    bestLoc = new Location(w, lx + 0.5, gy, lz + 0.5);
+                    if (bestScore == 0) {
+                        return bestLoc;
+                    }
+                }
             }
-            int topY = w.getHighestBlockYAt(lx, lz);
-            if (Math.abs(topY - focus.getBlockY()) <= 6) {
-                return new Location(w, lx + 0.5, topY + 1.0, lz + 0.5);
-            }
+        }
+        if (bestLoc != null) {
+            return bestLoc;
         }
         int fx = focus.getBlockX() + 7;
         int fz = focus.getBlockZ();
-        int topY = w.getHighestBlockYAt(fx, fz);
-        return new Location(w, fx + 0.5, Math.max(focus.getY(), topY + 1.0), fz + 0.5);
+        int gy = findGroundYNear(w, fx, fz, focusY, 6);
+        return new Location(w, fx + 0.5, gy != Integer.MIN_VALUE ? gy : focus.getY(), fz + 0.5);
+    }
+
+    private int scoreLandingPad(World w, int cx, int gy, int cz, int focusY) {
+        int penalty = Math.abs(gy - focusY) * 6;
+        // Check 5x5 footprint from gy to gy+4 for obstacles (cabins, trees, lanterns, fences)
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dz = -2; dz <= 2; dz++) {
+                int bx = cx + dx;
+                int bz = cz + dz;
+                Material floorMat = w.getBlockAt(bx, gy - 1, bz).getType();
+                if (!isSolidGround(floorMat)) {
+                    penalty += 25;
+                }
+                if (isBuildingOrTree(floorMat)) {
+                    penalty += 60;
+                }
+                for (int dy = 0; dy <= 4; dy++) {
+                    Material m = w.getBlockAt(bx, gy + dy, bz).getType();
+                    if (!isPassable(m)) {
+                        penalty += (dy <= 2) ? 80 : 40;
+                    }
+                }
+                // Check open sky directly above landing pad (dy=5..12)
+                for (int dy = 5; dy <= 12; dy += 2) {
+                    Material m = w.getBlockAt(bx, gy + dy, bz).getType();
+                    if (!isPassable(m)) {
+                        penalty += 20;
+                    }
+                }
+            }
+        }
+        return penalty;
+    }
+
+    private double[] chooseClearFlightDir(Location land, Location focus) {
+        double dx = focus.getX() - land.getX();
+        double dz = focus.getZ() - land.getZ();
+        double len = Math.hypot(dx, dz);
+        double tx = (len > 0.1) ? (-dz / len) : 1.0;
+        double tz = (len > 0.1) ? (dx / len) : 0.0;
+        double[][] candidates = {
+            {tx, tz}, {-tx, -tz},
+            {len > 0.1 ? dx / len : 0.0, len > 0.1 ? dz / len : 1.0},
+            {len > 0.1 ? -dx / len : 0.0, len > 0.1 ? -dz / len : -1.0}
+        };
+        double[] best = candidates[0];
+        int bestBlocked = Integer.MAX_VALUE;
+        for (double[] c : candidates) {
+            int blocked = 0;
+            for (int dist = 3; dist <= 18; dist += 3) {
+                double frac = dist / 26.0;
+                int yOff = (int) Math.round(frac * 14.0);
+                // Check both approach (-c) and takeoff (+c) corridors
+                for (int sign : new int[]{-1, 1}) {
+                    int bx = (int) Math.floor(land.getX() + sign * c[0] * dist);
+                    int bz = (int) Math.floor(land.getZ() + sign * c[1] * dist);
+                    int by = land.getBlockY() + yOff + 1;
+                    if (world.isChunkLoaded(bx >> 4, bz >> 4)) {
+                        if (!isPassable(world.getBlockAt(bx, by, bz).getType())) {
+                            blocked += 2;
+                        }
+                        if (!isPassable(world.getBlockAt(bx, by + 1, bz).getType())) {
+                            blocked += 1;
+                        }
+                    }
+                }
+            }
+            if (blocked < bestBlocked) {
+                bestBlocked = blocked;
+                best = c;
+            }
+        }
+        return best;
     }
 
     private Location computeStandSpot(Location focus, Location fromLoc) {
         double dx = fromLoc.getX() - focus.getX();
         double dz = fromLoc.getZ() - focus.getZ();
+        double baseAng = Math.atan2(dz, dx);
+        double[] offsets = {0.0, 0.5, -0.5, 1.0, -1.0, 1.6, -1.6, Math.PI};
+        for (double off : offsets) {
+            double ang = baseAng + off;
+            double sx = focus.getX() + Math.cos(ang) * 2.1;
+            double sz = focus.getZ() + Math.sin(ang) * 2.1;
+            int bx = (int) Math.floor(sx);
+            int bz = (int) Math.floor(sz);
+            int gy = findGroundYNear(world, bx, bz, focus.getBlockY(), 2);
+            if (gy != Integer.MIN_VALUE) {
+                return new Location(world, sx, gy, sz);
+            }
+        }
         double dist = Math.hypot(dx, dz);
-        double ox = (dist > 0.1) ? (dx / dist) * 2.2 : 2.2;
-        double oz = (dist > 0.1) ? (dz / dist) * 2.2 : 0.0;
+        double ox = (dist > 0.1) ? (dx / dist) * 2.1 : 2.1;
+        double oz = (dist > 0.1) ? (dz / dist) * 2.1 : 0.0;
         double sx = focus.getX() + ox;
         double sz = focus.getZ() + oz;
         double sy = sampleWalkY(sx, sz, focus.getY());
@@ -612,11 +713,61 @@ public final class SantaSleighSequence {
         if (!world.isChunkLoaded(bx >> 4, bz >> 4)) {
             return fallbackY;
         }
-        int topY = world.getHighestBlockYAt(bx, bz);
-        if (Math.abs((topY + 1) - fallbackY) <= 4) {
-            return topY + 1.0;
+        int gy = findGroundYNear(world, bx, bz, (int) Math.floor(fallbackY), 2);
+        if (gy != Integer.MIN_VALUE) {
+            return gy;
         }
         return fallbackY;
+    }
+
+    private static int findGroundYNear(World w, int bx, int bz, int refY, int maxDelta) {
+        // Scan outward from refY (0, -1, +1, -2, +2...) so Santa stays under tree canopies & roofs!
+        for (int d = 0; d <= maxDelta; d++) {
+            int[] ys = (d == 0) ? new int[]{refY} : new int[]{refY - d, refY + d};
+            for (int y : ys) {
+                if (y <= w.getMinHeight() + 1 || y >= w.getMaxHeight() - 3) {
+                    continue;
+                }
+                Material below = w.getBlockAt(bx, y - 1, bz).getType();
+                Material feet = w.getBlockAt(bx, y, bz).getType();
+                Material head = w.getBlockAt(bx, y + 1, bz).getType();
+                if (isSolidGround(below) && isPassable(feet) && isPassable(head)) {
+                    return y;
+                }
+            }
+        }
+        return Integer.MIN_VALUE;
+    }
+
+    private static boolean isPassable(Material m) {
+        if (m == null) {
+            return true;
+        }
+        if (m == Material.AIR || m == Material.CAVE_AIR || m == Material.VOID_AIR || m == Material.SNOW) {
+            return true;
+        }
+        return !m.isSolid();
+    }
+
+    private static boolean isSolidGround(Material m) {
+        if (m == null || !m.isSolid()) {
+            return false;
+        }
+        String n = m.name();
+        if (n.endsWith("_LEAVES") || n.contains("FENCE") || n.contains("WALL") || n.contains("LANTERN")) {
+            return false;
+        }
+        return m != Material.SNOW && m != Material.POWDER_SNOW;
+    }
+
+    private static boolean isBuildingOrTree(Material m) {
+        if (m == null) {
+            return false;
+        }
+        String n = m.name();
+        return n.endsWith("_LEAVES") || n.endsWith("_LOG") || n.endsWith("_PLANKS")
+            || n.endsWith("_STAIRS") || n.endsWith("_SLAB") || n.contains("SHULKER")
+            || n.contains("CHEST") || n.contains("BARREL") || n.contains("CAMPFIRE");
     }
 
     private static float lookYaw(double fromX, double fromZ, double toX, double toZ) {
