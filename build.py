@@ -398,6 +398,7 @@ public interface Player extends HumanEntity, CommandSender {
     void playSound(Location loc, org.bukkit.Sound sound, float volume, float pitch);
     void spawnParticle(org.bukkit.Particle p, double x, double y, double z, int count, double ox, double oy, double oz, double extra);
 }""",
+    "org/bukkit/HeightMap.java": "package org.bukkit; public enum HeightMap { MOTION_BLOCKING, MOTION_BLOCKING_NO_LEAVES, OCEAN_FLOOR, OCEAN_FLOOR_WG, WORLD_SURFACE, WORLD_SURFACE_WG }",
     "org/bukkit/World.java": """package org.bukkit;
 import java.util.Collection;
 import java.util.List;
@@ -417,6 +418,7 @@ public interface World {
     void setStorm(boolean hasStorm);
     void setWeatherDuration(int duration);
     int getHighestBlockYAt(int x, int z);
+    int getHighestBlockYAt(int x, int z, HeightMap heightMap);
     Block getBlockAt(int x, int y, int z);
     Biome getBiome(int x, int y, int z);
     void setBiome(int x, int y, int z, Biome biome);

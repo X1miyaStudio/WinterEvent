@@ -3,6 +3,7 @@ package com.x1miya.winter;
 import java.util.concurrent.ThreadLocalRandom;
 
 import org.bukkit.GameMode;
+import org.bukkit.HeightMap;
 import org.bukkit.Keyed;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -159,7 +160,7 @@ public final class WinterTask implements Runnable {
                     if (!w.isChunkLoaded(x >> 4, z >> 4)) {
                         continue;
                     }
-                    int topY = w.getHighestBlockYAt(x, z);
+                    int topY = w.getHighestBlockYAt(x, z, HeightMap.WORLD_SURFACE);
                     if (topY < w.getMinHeight() || topY >= w.getMaxHeight() - 2) {
                         continue;
                     }
@@ -478,7 +479,7 @@ public final class WinterTask implements Runnable {
                 if (!w.isChunkLoaded(x >> 4, z >> 4)) {
                     continue;
                 }
-                int topY = w.getHighestBlockYAt(x, z);
+                int topY = w.getHighestBlockYAt(x, z, HeightMap.WORLD_SURFACE);
                 if (topY < w.getMinHeight() || topY >= w.getMaxHeight() - 2) {
                     continue;
                 }
@@ -487,7 +488,27 @@ public final class WinterTask implements Runnable {
                 Material tm = top.getType();
                 Material am = above.getType();
 
+                // Always melt from the absolute top snow layer downward (prevents floating snow!)
                 if (am != Material.SNOW && tm != Material.SNOW && tm != Material.ICE) {
+                    // If canopy covers ground snow, peek below leaves
+                    if (tm.name().endsWith("_LEAVES")) {
+                        int minScan = Math.max(w.getMinHeight(), topY - 16);
+                        for (int sy = topY - 1; sy >= minScan; sy--) {
+                            Block sub = w.getBlockAt(x, sy, z);
+                            Material sm = sub.getType();
+                            if (sm == Material.SNOW) {
+                                if (!isNaturallyColdBiome(w.getBiome(x, sy, z))) {
+                                    sub.setType(Material.AIR, false);
+                                    if (sy - 1 >= w.getMinHeight()) {
+                                        clearSnowyFlag(w.getBlockAt(x, sy - 1, z));
+                                    }
+                                }
+                                break;
+                            } else if (sm.isOccluding() && !sm.name().endsWith("_LEAVES")) {
+                                break;
+                            }
+                        }
+                    }
                     continue;
                 }
                 if (isNaturallyColdBiome(w.getBiome(x, topY, z))) {

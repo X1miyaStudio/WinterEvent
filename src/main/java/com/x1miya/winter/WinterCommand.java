@@ -6,6 +6,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 
+import org.bukkit.HeightMap;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
@@ -227,34 +228,41 @@ public final class WinterCommand implements CommandExecutor, TabCompleter {
                 if (!w.isChunkLoaded(x >> 4, z >> 4)) {
                     continue;
                 }
-                int topY = w.getHighestBlockYAt(x, z);
+                int topY = w.getHighestBlockYAt(x, z, HeightMap.WORLD_SURFACE);
                 if (topY < minY || topY > maxY) {
                     continue;
                 }
-                Block top = w.getBlockAt(x, topY, z);
-                Block above = w.getBlockAt(x, topY + 1, z);
-                if (above.getType() == Material.SNOW) {
-                    above.setType(Material.AIR, false);
-                    WinterTask.clearSnowyFlag(top);
-                    snowRemoved++;
-                }
-                int sy = topY;
-                while (sy >= minY && w.getBlockAt(x, sy, z).getType() == Material.SNOW) {
-                    w.getBlockAt(x, sy, z).setType(Material.AIR, false);
-                    snowRemoved++;
-                    sy--;
-                }
-                if (sy != topY) {
-                    if (sy >= minY) {
-                        WinterTask.clearSnowyFlag(w.getBlockAt(x, sy, z));
-                    }
-                } else {
-                    Material tm = top.getType();
-                    if (tm == Material.ICE) {
-                        top.setType(Material.WATER, false);
+                // Scan slightly above WORLD_SURFACE (catches any legacy floating snow)
+                // and downward through stacked snowdrifts & tree canopies to ground surface.
+                int scanTop = Math.min(maxY, topY + 4);
+                int scanBottom = Math.max(minY, topY - 24);
+                boolean hitSolidGround = false;
+                for (int sy = scanTop; sy >= scanBottom; sy--) {
+                    Block b = w.getBlockAt(x, sy, z);
+                    Material m = b.getType();
+                    if (m == Material.SNOW) {
+                        b.setType(Material.AIR, false);
+                        snowRemoved++;
+                        if (sy - 1 >= minY) {
+                            WinterTask.clearSnowyFlag(w.getBlockAt(x, sy - 1, z));
+                        }
+                    } else if (m == Material.ICE) {
+                        b.setType(Material.WATER, false);
                         iceThawed++;
+                        hitSolidGround = true;
+                    } else if (m == Material.AIR || m == Material.CAVE_AIR || m == Material.VOID_AIR
+                        || m.name().endsWith("_LEAVES") || m.name().endsWith("_LOG")
+                        || !m.isOccluding()) {
+                        // Continue scanning down through canopy / tall grass / air gaps
+                        WinterTask.clearSnowyFlag(b);
                     } else {
-                        WinterTask.clearSnowyFlag(top);
+                        WinterTask.clearSnowyFlag(b);
+                        if (hitSolidGround) {
+                            break;
+                        }
+                        hitSolidGround = true;
+                        // Stop once we pass the first solid ground block (leaves caves untouched)
+                        break;
                     }
                 }
             }
