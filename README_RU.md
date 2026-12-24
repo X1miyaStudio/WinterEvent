@@ -31,13 +31,13 @@
 
 ## Скриншоты
 
-| Полёт на 3D-санях | Вручение подарка |
+| Прилёт Деда Мороза на 3D-санях | Снежки и зимняя деревня |
 |---|---|
-| ![Полёт на санях](media/gallery/01_sleigh_flight.jpg) | ![Дед Мороз](media/gallery/02_santa_delivery.jpg) |
+| ![Прилёт на 3D-санях](media/gallery/01_santa_sleigh_arrival.png) | ![Снежки и деревня](media/gallery/02_snowball_fight_village.png) |
 
-| Сугробы и снеговик | Весеннее таяние |
+| Письма и подарки под ёлкой | 100% обратимое таяние |
 |---|---|
-| ![Сугробы](media/gallery/04_snowdrifts_golem.jpg) | ![Весеннее таяние](media/gallery/05_spring_thaw.jpg) |
+| ![Подарки под ёлкой](media/gallery/04_santa_presents_tree.png) | ![Обратимое таяние](media/gallery/05_sunset_reversible_thaw.png) |
 
 ## Команды
 

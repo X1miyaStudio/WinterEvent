@@ -31,13 +31,13 @@ Turns the Overworld into real vanilla snowfall, blizzards, frost, snowdrifts, an
 
 ## Screenshots
 
-| 3D Sleigh Flight | Santa Gift Delivery |
+| 3D Santa Sleigh Arrival | Snowball Fights & Winter Village |
 |---|---|
-| ![Sleigh Flight](media/gallery/01_sleigh_flight.jpg) | ![Santa Delivery](media/gallery/02_santa_delivery.jpg) |
+| ![3D Santa Sleigh Arrival](media/gallery/01_santa_sleigh_arrival.png) | ![Snowball Fights](media/gallery/02_snowball_fight_village.png) |
 
-| Snowdrifts & Snow Golem | Spring Thaw |
+| Wish Letters & Gift Delivery | 100% Reversible Thaw |
 |---|---|
-| ![Snowdrifts](media/gallery/04_snowdrifts_golem.jpg) | ![Spring Thaw](media/gallery/05_spring_thaw.jpg) |
+| ![Santa Presents](media/gallery/04_santa_presents_tree.png) | ![Sunset Reversible Thaw](media/gallery/05_sunset_reversible_thaw.png) |
 
 ## Commands
 
